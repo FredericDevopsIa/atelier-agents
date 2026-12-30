@@ -75,6 +75,7 @@ L'installation est enregistrée dans ta configuration Claude (`~/.claude`). Elle
 | `/atelier côté` | le panneau du terminal, sur le côté de la conversation |
 
 - Le tableau se met à jour tout seul tant que la session est ouverte.
+- Le bouton **soleil / lune** en haut à droite passe le tableau du noir au blanc. Le choix vaut pour toutes les fenêtres.
 - Pas d'agent en ce moment ? Clique sur **Voir une démo** pour voir les mascottes à l'œuvre.
 - La barre d'état de Claude Code affiche aussi le nombre d'agents au travail.
 - Fenêtre fermée par erreur : retape `/atelier`.

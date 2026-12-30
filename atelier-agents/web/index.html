@@ -4,6 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Atelier des agents</title>
+<script>
+  // Thème avant le premier dessin : le dernier choix de cette fenêtre, en attendant celui partagé par le serveur.
+  try { if (localStorage.getItem('atelier-theme') === 'light') document.documentElement.classList.add('light') } catch {}
+</script>
 <style>
   :root {
     --page: #0b0b0e;
@@ -22,9 +26,64 @@
     --done: #8b5cf6;
     --add: #4ade80;
     --del: #f87171;
+    --hover: #17171c;
+    --live: #16161b;
+    --avatar: #1d1d24;
+    --column-line: #18181e;
+    --title-done: #c9c9d1;
+    --file: #c4c4ce;
+    --review-text: #93c5fd;
+    --track: #2a2a31;
+    --chip: #222229;
+    --bar-todo: #4b4b55;
+    --button: #23232b;
+    --button-line: #33333d;
+    --button-hi: #2c2c36;
+    --shadow: rgba(0,0,0,.6);
+    --bubble: #f4f4f5;
+    --bubble-text: #111;
+    --ring-track: #3a2a1d;
     --radius: 12px;
     --ease: cubic-bezier(.22, 1, .36, 1);
   }
+  /* Thème clair : seules les couleurs changent. */
+  html.light {
+    --page: #f4f4f6;
+    --panel: #ffffff;
+    --column: #ebebef;
+    --card: #ffffff;
+    --card-hi: #fafafb;
+    --line: #dcdce3;
+    --line-soft: #e3e3e9;
+    --text: #18181b;
+    --muted: #5c5c68;
+    --faint: #93939f;
+    --todo: #71717a;
+    --add: #16a34a;
+    --del: #dc2626;
+    --hover: #ececf0;
+    --live: #f0f0f3;
+    --avatar: #ececf0;
+    --column-line: #e1e1e7;
+    --title-done: #52525b;
+    --file: #27272a;
+    --review-text: #1d4ed8;
+    --track: #dedee4;
+    --chip: #f0f0f3;
+    --bar-todo: #c4c4cc;
+    --button: #ffffff;
+    --button-line: #d4d4dc;
+    --button-hi: #f0f0f3;
+    --shadow: rgba(20,20,40,.18);
+    --bubble: #18181b;
+    --bubble-text: #fff;
+    --ring-track: #fed7aa;
+    color-scheme: light;
+  }
+  html.light .demo-badge { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+  html.light .link { background: #fff1f2; border-color: #fecdd3; color: #be123c; }
+  html.light .card.flying { box-shadow: 0 28px 48px -18px rgba(20,20,40,.35); }
+  html, body { transition: background-color .3s var(--ease), color .3s var(--ease); }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--page); color: var(--text); }
   body {
@@ -61,15 +120,23 @@
     transition: color .2s var(--ease), border-color .2s var(--ease);
   }
   .demo-toggle:hover { color: var(--text); border-color: var(--muted); }
+  .theme-toggle {
+    margin: 0; width: 30px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 999px;
+    background: transparent; color: var(--muted); border: 1px solid var(--line); cursor: pointer;
+  }
+  .theme-toggle:hover { color: var(--text); border-color: var(--muted); background: transparent; }
+  .theme-toggle svg { width: 15px; height: 15px; }
+  .theme-toggle .sun, html.light .theme-toggle .moon { display: none; }
+  html.light .theme-toggle .sun { display: block; }
   body.is-empty .demo-toggle { display: none; }
   .meter { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
   .meter-bars { display: flex; gap: 3px; }
   .meter-bars i {
-    width: 4px; height: 14px; border-radius: 2px; background: #2a2a31; transition: background .4s var(--ease);
+    width: 4px; height: 14px; border-radius: 2px; background: var(--track); transition: background .4s var(--ease);
   }
   .meter-bars i.work { background: var(--work); }
   .meter-bars i.review { background: var(--review); }
-  .meter-bars i.todo { background: #4b4b55; }
+  .meter-bars i.todo { background: var(--bar-todo); }
   .link {
     position: fixed; right: 18px; bottom: 14px; z-index: 50; display: none; padding: 6px 11px; border-radius: 999px;
     background: #2a1416; border: 1px solid #4c1d22; color: #fda4af; font-size: 12px;
@@ -90,11 +157,11 @@
     display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: center; padding: 8px;
     border-radius: 10px; transition: background .3s var(--ease);
   }
-  .agent:hover { background: #17171c; }
-  .agent.live { background: #16161b; }
+  .agent:hover { background: var(--hover); }
+  .agent.live { background: var(--live); }
   .avatar {
     width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; overflow: hidden;
-    background: #1d1d24; position: relative;
+    background: var(--avatar); position: relative;
   }
   .avatar svg { width: 36px; height: 36px; transform: translateY(5px); }
   .agent-name { display: flex; align-items: center; gap: 6px; font-weight: 600; }
@@ -109,7 +176,7 @@
   }
   .column {
     background: var(--column); border-radius: 14px; display: flex; flex-direction: column; min-height: 0;
-    border: 1px solid #18181e;
+    border: 1px solid var(--column-line);
   }
   .column-head {
     display: flex; align-items: center; gap: 8px; padding: 12px 14px 0; font-weight: 600;
@@ -126,14 +193,14 @@
   .card {
     position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
     padding: 11px 12px 10px; display: flex; flex-direction: column; gap: 6px;
-    box-shadow: 0 1px 0 rgba(255,255,255,.02) inset, 0 6px 16px -10px rgba(0,0,0,.6);
+    box-shadow: 0 1px 0 rgba(255,255,255,.02) inset, 0 6px 16px -10px var(--shadow);
     transition: background .3s var(--ease), border-color .3s var(--ease), opacity .4s var(--ease);
     will-change: transform;
   }
   .card:hover { background: var(--card-hi); }
   .card.glow { border-color: color-mix(in oklab, var(--hue) 60%, var(--line)); background: color-mix(in oklab, var(--hue) 9%, var(--card)); }
   .card.done { opacity: .78; }
-  .card.done .title { color: #c9c9d1; }
+  .card.done .title { color: var(--title-done); }
   .card-top { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11.5px; }
   .card-top .ref { letter-spacing: .02em; }
   .card-top .nick { color: var(--hue); font-weight: 600; }
@@ -145,9 +212,9 @@
   }
   .card.done .title, .card.todo .title { padding-right: 0; }
   .doing { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .doing .file { color: #c4c4ce; }
-  .card.review .doing { color: #93c5fd; }
-  .progress { height: 3px; border-radius: 3px; background: #2a2a31; overflow: hidden; position: relative; }
+  .doing .file { color: var(--file); }
+  .card.review .doing { color: var(--review-text); }
+  .progress { height: 3px; border-radius: 3px; background: var(--track); overflow: hidden; position: relative; }
   .progress i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
   .card.work .progress i {
     width: 38%; background: linear-gradient(90deg, transparent, var(--work) 30%, #fdba74 60%, var(--work) 85%, transparent);
@@ -159,7 +226,7 @@
   .card-foot { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 11.5px; white-space: nowrap; }
   .tag {
     display: inline-flex; align-items: center; gap: 5px; color: var(--muted); padding: 1px 7px 1px 6px;
-    border-radius: 999px; background: #222229;
+    border-radius: 999px; background: var(--chip);
   }
   .card-foot .diff { margin-left: auto; font-size: 11.5px; }
   .card-foot .time { margin-left: auto; }
@@ -191,11 +258,11 @@
   @keyframes sway { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
   .bubble {
     position: absolute; right: 44px; top: -30px; padding: 2px 7px; border-radius: 8px; font-size: 11px;
-    font-weight: 700; background: #f4f4f5; color: #111; box-shadow: 0 4px 10px rgba(0,0,0,.4);
+    font-weight: 700; background: var(--bubble); color: var(--bubble-text); box-shadow: 0 4px 10px rgba(0,0,0,.4);
     animation: pop .35s var(--ease) both;
   }
   .bubble::after {
-    content: ""; position: absolute; right: -4px; bottom: 3px; border: 5px solid transparent; border-left-color: #f4f4f5;
+    content: ""; position: absolute; right: -4px; bottom: 3px; border: 5px solid transparent; border-left-color: var(--bubble);
   }
   .card:not(.review) .bubble { display: none; }
   .typing { position: absolute; right: 54px; top: -12px; display: flex; gap: 3px; }
@@ -228,10 +295,10 @@
   .empty h1 { font-size: 18px; margin: 6px 0 0; }
   .empty p { color: var(--muted); margin: 0; }
   button {
-    margin-top: 8px; font: inherit; font-weight: 600; color: var(--text); background: #23232b; border: 1px solid #33333d;
+    margin-top: 8px; font: inherit; font-weight: 600; color: var(--text); background: var(--button); border: 1px solid var(--button-line);
     padding: 8px 14px; border-radius: 10px; cursor: pointer; transition: background .2s;
   }
-  button:hover { background: #2c2c36; }
+  button:hover { background: var(--button-hi); }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -248,6 +315,10 @@
   <span class="demo-badge">DÉMO</span>
   <div class="spacer"></div>
   <button class="demo-toggle" id="demo-toggle">Voir une démo</button>
+  <button class="theme-toggle" id="theme-toggle" type="button" title="Passer en clair" aria-label="Passer en clair">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
   <div class="meter"><div class="meter-bars" id="meter"></div><span id="meter-text">Aucun agent</span></div>
 </header>
 <main>
@@ -314,7 +385,7 @@
 
   const ring = kind => {
     if (kind === 'todo') return '<svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#a1a1aa" stroke-width="1.6" stroke-dasharray="2.4 2"/></svg>'
-    if (kind === 'work') return '<svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#3a2a1d" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#f97316" stroke-width="2" stroke-linecap="round"/></svg>'
+    if (kind === 'work') return '<svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" style="stroke:var(--ring-track)" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#f97316" stroke-width="2" stroke-linecap="round"/></svg>'
     if (kind === 'review') return '<svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#3b82f6" stroke-width="1.8"/><circle cx="8" cy="8" r="2.6" fill="#3b82f6"/></svg>'
     return '<svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#8b5cf6"/><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   }
@@ -929,6 +1000,25 @@
     text(document.getElementById('demo-toggle'), 'Voir une démo')
     apply(JSON.parse(lastLive))
   }
+  /* ─────────── Thème sombre / clair ─────────── */
+  const themeButton = document.getElementById('theme-toggle')
+  function applyTheme(theme) {
+    const isLight = theme === 'light'
+    document.documentElement.classList.toggle('light', isLight)
+    const label = isLight ? 'Passer en sombre' : 'Passer en clair'
+    themeButton.title = label
+    themeButton.setAttribute('aria-label', label)
+    try { localStorage.setItem('atelier-theme', theme) } catch {}
+  }
+  applyTheme(document.documentElement.classList.contains('light') ? 'light' : 'dark')
+  // Le choix est gardé par le serveur : il vaut pour les fenêtres de toutes les sessions.
+  fetch('/theme', { cache: 'no-store' }).then(r => r.json()).then(t => applyTheme(t.theme)).catch(() => {})
+  themeButton.onclick = () => {
+    const next = document.documentElement.classList.contains('light') ? 'dark' : 'light'
+    applyTheme(next)
+    fetch(`/theme?v=${next}&s=${encodeURIComponent(new URLSearchParams(location.search).get('s') ?? '')}`, { method: 'POST' }).catch(() => {})
+  }
+
   document.getElementById('demo-toggle').onclick = () => (isDemo ? stopDemo() : startDemo())
   document.getElementById('demo').onclick = () => startDemo()
   const startDemo = () => {

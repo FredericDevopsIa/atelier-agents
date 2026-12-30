@@ -12,7 +12,7 @@
 // Argument facultatif : le chemin d'un journal où noter démarrage, port, arrêt.
 
 import { createServer } from 'node:http'
-import { readFile, appendFile } from 'node:fs/promises'
+import { readFile, appendFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
@@ -22,6 +22,8 @@ const FIRST_PORT = 47317
 const TOKEN = randomUUID().slice(0, 8)
 const LOG = process.argv[2]
 const SILENCE_MS = 30000
+// Le thème choisi (sombre ou clair), partagé par toutes les sessions : à côté du journal.
+const THEME = LOG ? join(dirname(LOG), 'theme.txt') : undefined
 
 const log = text => {
   if (LOG) appendFile(LOG, `${new Date().toISOString()} pid=${process.pid} ${text}\n`).catch(() => {})
@@ -62,6 +64,17 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/whoami') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
     res.end(JSON.stringify({ token: TOKEN }))
+
+    return
+  }
+  if (url.pathname === '/theme') {
+    const wanted = url.searchParams.get('v')
+    if (req.method === 'POST' && THEME && url.searchParams.get('s') === TOKEN && (wanted === 'light' || wanted === 'dark')) {
+      await writeFile(THEME, wanted).catch(() => {})
+    }
+    const theme = THEME ? (await readFile(THEME, 'utf8').catch(() => '')).trim() : ''
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+    res.end(JSON.stringify({ theme: theme === 'light' ? 'light' : 'dark' }))
 
     return
   }
