@@ -16,6 +16,9 @@ import { readFile, appendFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { platform } from 'node:os'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'web')
 const FIRST_PORT = 47317
@@ -24,9 +27,9 @@ const LOG = process.argv[2]
 const SILENCE_MS = 30000
 // Les réglages de la page (thème, son), partagés par toutes les sessions : à côté du journal.
 const PREFS = LOG ? join(dirname(LOG), 'reglages.json') : undefined
-const ALLOWED = { theme: ['dark', 'light'], son: ['on', 'off'] }
+const ALLOWED = { theme: ['dark', 'light'], son: ['on', 'off'], ouvrir: ['auto', 'off'] }
 const readPrefs = async () => {
-  const prefs = { theme: 'dark', son: 'on' }
+  const prefs = { theme: 'dark', son: 'on', ouvrir: 'auto' }
   if (!PREFS) return prefs
   try {
     const saved = JSON.parse(await readFile(PREFS, 'utf8'))
@@ -46,6 +49,54 @@ const clients = new Set()
 
 const push = (res, data) => res.write(`data: ${data}\n\n`)
 
+/* ─────────── Ouverture automatique : dès qu'un agent est lancé, si aucune fenêtre ne regarde ─────────── */
+const REOPEN_AFTER_MS = 10 * 60 * 1000
+let openedAt = 0
+const BROWSERS = {
+  win32: [
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    `${process.env.LOCALAPPDATA ?? ''}/Google/Chrome/Application/chrome.exe`,
+    'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe',
+  ],
+  darwin: [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  ],
+  linux: ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge', '/usr/bin/brave-browser', '/snap/bin/chromium'],
+}
+const detach = (command, args) => {
+  try {
+    spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+  } catch {}
+}
+async function autoOpen() {
+  if (clients.size || Date.now() - openedAt < REOPEN_AFTER_MS || !server.listening) return
+  if ((await readPrefs()).ouvrir === 'off') return
+  openedAt = Date.now()
+  const port = server.address().port
+  const url = `http://127.0.0.1:${port}/?s=${TOKEN}`
+  const exe = (BROWSERS[platform()] ?? BROWSERS.linux).find(path => existsSync(path))
+  log(`ouverture automatique (${exe ?? 'navigateur par défaut'})`)
+  if (process.env.ATELIER_DRY_OPEN) return void appendFile(process.env.ATELIER_DRY_OPEN, `${url}\n`).catch(() => {})
+  if (exe) {
+    const profile = join(LOG ? dirname(LOG) : ROOT, `navigateur-${port}`)
+    return detach(exe, [`--app=${url}`, '--window-size=1320,820', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required'])
+  }
+  if (platform() === 'win32') detach('cmd', ['/c', 'start', '', url])
+  else detach(platform() === 'darwin' ? 'open' : 'xdg-open', [url])
+}
+async function setPref(key, value) {
+  if (!PREFS || !Object.hasOwn(ALLOWED, key) || !ALLOWED[key].includes(value)) return
+  const prefs = await readPrefs()
+  prefs[key] = value
+  await writeFile(PREFS, JSON.stringify(prefs)).catch(() => {})
+}
+
 const stop = reason => {
   log(`arrêt : ${reason}`)
   setTimeout(() => process.exit(0), 50)
@@ -61,6 +112,15 @@ process.stdin.on('data', chunk => {
     const line = buffer.slice(0, at).trim()
     buffer = buffer.slice(at + 1)
     if (!line || line === 'ping') continue
+    if (line === 'autoopen') {
+      void autoOpen()
+      continue
+    }
+    if (line.startsWith('pref ')) {
+      const [, key, value] = line.split(' ')
+      void setPref(key, value)
+      continue
+    }
     last = line
     for (const res of clients) push(res, line)
   }
@@ -82,7 +142,7 @@ const server = createServer(async (req, res) => {
     const prefs = await readPrefs()
     const key = url.searchParams.get('k')
     const value = url.searchParams.get('v')
-    if (req.method === 'POST' && PREFS && url.searchParams.get('s') === TOKEN && Object.hasOwn(ALLOWED, key) && ALLOWED[key].includes(value)) {
+    if (req.method === 'POST' && PREFS && (url.searchParams.get('s') === TOKEN || req.headers['x-atelier'] === '1') && Object.hasOwn(ALLOWED, key) && ALLOWED[key].includes(value)) {
       prefs[key] = value
       await writeFile(PREFS, JSON.stringify(prefs)).catch(() => {})
     }

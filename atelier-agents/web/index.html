@@ -389,8 +389,8 @@
     <div class="empty">
       <div class="empty-inner">
         <div id="empty-mascot"></div>
-        <h1>Aucun agent en arrière-plan pour l'instant</h1>
-        <p>Dès que Claude en lance un, sa carte apparaît ici et sa mascotte la porte de colonne en colonne.</p>
+        <h1>Aucun agent au travail pour l'instant</h1>
+        <p>Dès que ton agent de code (Claude, Codex, Gemini, OpenCode…) travaille, sa carte apparaît ici et sa mascotte la porte de colonne en colonne.</p>
         <button id="demo">Voir une démo</button>
       </div>
     </div>
@@ -420,8 +420,10 @@
   ]
   const HATS = ['pousse', 'lunettes', 'casquette', 'casque', 'antenne', 'noeud']
   // La conversation principale (rang -1) : sa couleur ambre et sa couronne, pour la reconnaître d'un coup d'œil.
-  const MAIN_HUE = ['#fbbf24', '#b45309']
-  const hueOf = rank => (rank < 0 ? MAIN_HUE : HUES[rank % HUES.length])
+  // Les conversations principales (une par session, quel que soit l'agent) portent la couronne.
+  const MAIN_HUES = [['#fbbf24', '#b45309'], ['#2dd4bf', '#0f766e'], ['#f472b6', '#be185d'], ['#a3e635', '#4d7c0f'], ['#60a5fa', '#1d4ed8']]
+  const hueOf = rank => (rank < 0 ? MAIN_HUES[(-rank - 1) % MAIN_HUES.length] : HUES[rank % HUES.length])
+  const isMain = card => Boolean(card.isMain) || card.id === 'main'
   const hatOf = rank => (rank < 0 ? 'couronne' : HATS[rank % HATS.length])
   const COLUMNS = [
     { key: 'file', title: 'En file', color: 'var(--todo)', ring: 'todo' },
@@ -430,12 +432,12 @@
     { key: 'fini', title: 'Terminé', color: 'var(--done)', ring: 'done' },
   ]
   const CLASS = { file: 'todo', travail: 'work', accord: 'review', fini: 'done' }
-  const TYPE_NAME = { 'general-purpose': 'Général', Explore: 'Explore', Plan: 'Plan', fork: 'Copie', principal: 'Principal' }
-  const TAG = { Explore: '#60a5fa', 'general-purpose': '#a78bfa', Plan: '#facc15', fork: '#2dd4bf', principal: '#fbbf24' }
+  const TYPE_NAME = { 'general-purpose': 'Général', Explore: 'Explore', Plan: 'Plan', fork: 'Copie', principal: 'Principal', claude: 'Claude', codex: 'Codex', gemini: 'Gemini', opencode: 'OpenCode', autre: 'Agent' }
+  const TAG = { Explore: '#60a5fa', 'general-purpose': '#a78bfa', Plan: '#facc15', fork: '#2dd4bf', principal: '#fbbf24', claude: '#f59e0b', codex: '#e5e7eb', gemini: '#60a5fa', opencode: '#a3e635', autre: '#a1a1aa' }
   const VERB = {
     Read: 'Lit', Edit: 'Modifie', MultiEdit: 'Modifie', Write: 'Écrit', NotebookEdit: 'Modifie', Bash: 'Lance',
     PowerShell: 'Lance', Grep: 'Cherche', Glob: 'Cherche', WebFetch: 'Lit', WebSearch: 'Cherche', Agent: 'Délègue',
-    Skill: 'Utilise',
+    Skill: 'Utilise', TodoWrite: 'Planifie',
   }
   const FILE_TOOLS = new Set(['Read', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit'])
 
@@ -511,7 +513,7 @@
   }
   const tokens = n => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)} k` : `${n}`)
   const doing = (card, act) => {
-    if (card.id === 'main') {
+    if (isMain(card)) {
       if (card.column === 'file') return { verb: 'Attend ta demande', file: '' }
       if (card.column === 'fini') {
         if (card.status === 'failed') return { verb: 'S\'est arrêté sur une erreur', file: '' }
@@ -594,7 +596,7 @@
       parts.rider.innerHTML = mascot(card.rank, moodOf(card))
     }
     if (view.column !== card.column) parts.icon.innerHTML = ring(cls)
-    text(parts.ref, card.id === 'main' ? 'CL' : `AG-${String(card.rank + 1).padStart(2, '0')}`)
+    text(parts.ref, card.ref || (isMain(card) ? 'CL' : `AG-${String(card.rank + 1).padStart(2, '0')}`))
     text(parts.nick, card.nick)
     parts.diff.innerHTML = act && (act.added || act.removed) ? `<span class="a">+${act.added}</span><span class="d">−${act.removed}</span>` : ''
     text(parts.title, card.description || card.type)
@@ -815,7 +817,7 @@
     text(document.getElementById('sheet-name'), card.nick)
     document.getElementById('sheet-dot').style.background = COLUMNS.find(c => c.key === card.column).color
     const status = card.status === 'failed' ? 'A échoué' : card.status === 'killed' ? 'Arrêté' : STATUS[card.column]
-    text(document.getElementById('sheet-sub'), `${status} · ${card.id === 'main' ? 'conversation principale' : `AG-${String(card.rank + 1).padStart(2, '0')}`}`)
+    text(document.getElementById('sheet-sub'), `${status} · ${isMain(card) ? `conversation principale${card.ref ? ` · ${card.ref}` : ''}` : card.ref || `AG-${String(card.rank + 1).padStart(2, '0')}`}`)
     text(document.getElementById('sheet-task'), card.description || card.type)
     const what = doing(card, act)
     text(document.getElementById('sheet-now'), `${what.verb} ${what.file}`.trim())
@@ -873,13 +875,13 @@
       if (card.column === 'accord') {
         chime([660, 880])
         notify(`${card.nick} attend ton accord`, `${doing(card, acts[card.id]).file || card.description}`)
-      } else if (card.column === 'fini' && card.id !== 'main') {
+      } else if (card.column === 'fini' && !isMain(card)) {
         chime(card.status === 'failed' ? [440, 330] : [523, 659, 784])
         notify(`${card.nick} ${card.status === 'failed' ? 'a échoué' : 'a fini'}`, card.description)
       } else if (card.column === 'fini' && card.startTime && (card.endedAt ?? 0) - card.startTime > 30000) {
         // La conversation principale : seulement après une longue réponse.
         chime([523, 784])
-        notify('Claude a répondu', card.description)
+        notify(`${card.nick} a répondu`, card.description)
       }
     }
     hasSeenState = true
@@ -1166,7 +1168,7 @@
       document.body.classList.remove('offline')
       lastLive = message.data
       const next = JSON.parse(message.data)
-      if (isDemo && next.cards?.some(card => card.id !== 'main')) stopDemo()
+      if (isDemo && next.cards?.some(card => !isMain(card))) stopDemo()
       if (!isDemo) apply(next)
     }
     source.onerror = () => {
@@ -1198,7 +1200,7 @@
   applyTheme(document.documentElement.classList.contains('light') ? 'light' : 'dark')
   // Les réglages sont gardés par le serveur : ils valent pour les fenêtres de toutes les sessions.
   function savePref(key, value) {
-    fetch(`/prefs?k=${key}&v=${value}&s=${encodeURIComponent(wanted ?? '')}`, { method: 'POST' }).catch(() => {})
+    fetch(`/prefs?k=${key}&v=${value}&s=${encodeURIComponent(wanted ?? '')}`, { method: 'POST', headers: { 'x-atelier': '1' } }).catch(() => {})
   }
   fetch('/prefs', { cache: 'no-store' }).then(r => r.json()).then(prefs => {
     applyTheme(prefs.theme)

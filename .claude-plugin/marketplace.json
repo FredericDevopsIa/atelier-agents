@@ -5,7 +5,7 @@
     {
       "name": "atelier-agents",
       "source": "./atelier-agents",
-      "description": "Tableau en direct de Claude et de ses agents en arrière-plan : en file, au travail, à valider, terminé, avec des mascottes animées"
+      "description": "Tableau en direct de tes agents de code : en file, au travail, à valider, terminé, avec des mascottes animées. S’ouvre tout seul dès qu’un agent est lancé"
     }
   ]
 }

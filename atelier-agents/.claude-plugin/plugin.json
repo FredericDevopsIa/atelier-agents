@@ -1,6 +1,6 @@
 {
   "name": "atelier-agents",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Tableau en direct de Claude et de ses agents en arrière-plan : en file, au travail, à valider, terminé, avec des mascottes animées",
   "author": { "name": "FredericDevopsIa" },
   "license": "MIT",

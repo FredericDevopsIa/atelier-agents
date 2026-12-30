@@ -380,6 +380,18 @@ async function ensureServer($: EngineInterface): Promise<number | undefined> {
   return starting
 }
 
+/** Démarre le serveur si besoin et lui demande d'ouvrir la fenêtre, s'il n'y en a aucune d'ouverte. */
+async function autoOpen($: EngineInterface) {
+  try {
+    const port = await ensureServer($)
+    if (!port || !hub) return
+    await push($)
+    await $.process.send({ token: hub.token, text: 'autoopen\n' })
+  } catch {
+    // Sans Node.js, pas de fenêtre automatique : /atelier terminal reste là.
+  }
+}
+
 /** Envoie l'état du tableau à la page, seulement quand il a changé. */
 async function push($: EngineInterface) {
   if (!hub) return
@@ -469,7 +481,7 @@ export const register: Register = on => {
     project = e.cwd.split(/[\\/]/).filter(Boolean).pop() ?? ''
     await $.command.register({
       name: 'atelier',
-      description: 'Ouvre le tableau animé des agents dans une fenêtre de navigateur (« /atelier terminal » pour le panneau)',
+      description: 'Ouvre le tableau animé des agents (il s’ouvre aussi tout seul au lancement d’un agent ; « /atelier auto off » pour l’éviter)',
     })
     $.clock.every(500, () => sync($))
 
@@ -478,6 +490,15 @@ export const register: Register = on => {
 
   on('command.run', { command: 'atelier' }, async ($, e) => {
     await sync($)
+    // « /atelier auto off » : ne plus ouvrir la fenêtre toute seule ; « /atelier auto on » : à nouveau.
+    const auto = /^\s*auto\s+(on|off|oui|non)\b/i.exec(e.args)
+    if (auto) {
+      const isOn = /on|oui/i.test(auto[1] ?? '')
+      const port = await ensureServer($).catch(() => undefined)
+      if (port && hub) await $.process.send({ token: hub.token, text: `pref ouvrir ${isOn ? 'auto' : 'off'}\n` }).catch(() => undefined)
+
+      return { text: isOn ? "L'Atelier s'ouvrira tout seul dès qu'un agent est lancé." : "L'Atelier ne s'ouvrira plus tout seul. Tape /atelier pour l'ouvrir." }
+    }
     if (!/terminal|c[oô]t[eé]|side|dock/i.test(e.args)) {
       // Sans Node.js, pas de serveur : on retombe sur le panneau du terminal.
       const port = await ensureServer($).catch(() => undefined)
@@ -555,7 +576,11 @@ export const register: Register = on => {
   // Un nouvel agent : on relit la liste tout de suite.
   on('agent.spawn', async ($, e, next) => {
     const started = await next(e)
-    if (started.agentId) void sync($)
+    if (started.agentId) {
+      void sync($)
+      // Plus besoin de /atelier : le tableau s'ouvre de lui-même dès qu'un agent est lancé.
+      void autoOpen($)
+    }
 
     return started
   })

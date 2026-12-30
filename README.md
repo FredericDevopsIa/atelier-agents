@@ -1,106 +1,138 @@
 # Atelier des agents
 
-Un tableau en direct qui montre ce que fait **Claude** et chacun de ses **agents en arrière-plan** : qui attend, qui travaille, qui attend ton accord, qui a fini. Chaque agent a sa mascotte animée qui se promène sur le tableau.
+Un tableau en direct qui montre ce que font **tes agents de code** : Claude, Codex, Gemini, OpenCode, ou tout autre agent qui envoie ses événements. On y voit qui attend, qui travaille, qui attend ton accord et qui a fini. Chaque agent a sa mascotte animée qui se promène sur le tableau.
 
-![Aperçu de l'Atelier des agents](docs/apercu.png)
+**Pas de commande à taper :** dès qu'un agent lance des sous-agents, la fenêtre s'ouvre toute seule.
+
+![Plusieurs agents sur le même tableau](docs/multi-agents.png)
 
 - **4 colonnes** : En file · Au travail · À valider · Terminé.
-- **Une carte par agent** : sa tâche, l'outil en cours (`Modifie home-footer.tsx`, `Lance npm test`…), les lignes ajoutées et retirées, la durée et les jetons consommés.
-- **Une carte « Claude »** (avec la couronne) pour la conversation principale, même quand aucun agent ne tourne.
-- **« À toi ? »** : la carte passe dans *À valider* dès qu'une permission t'attend.
-- **Une fenêtre par session** : chaque session a son propre tableau, sans mélange.
-- **100 % local** : rien ne sort de ta machine (serveur sur `127.0.0.1` uniquement, aucune connexion externe).
+- **Une carte couronnée par conversation**, quel que soit l'agent. Elle montre le projet, la demande en cours et l'outil utilisé (`Lit facture.ts`, `Lance npm test`…).
+- **Une carte par sous-agent**, avec sa tâche, ce qu'il fait, les lignes ajoutées et retirées, et la durée.
+- **« À toi ? »** : la carte passe dans *À valider* dès qu'une autorisation t'attend.
+- **Alertes** : un son et une notification quand un agent attend ton accord ou a fini.
+- **100 % local** : rien ne sort de ta machine. Le serveur n'écoute que `127.0.0.1` et ne se connecte nulle part.
 
-Fonctionne sur **Windows, macOS et Linux**, dans le **terminal** comme dans l'**application de bureau Claude**.
+Fonctionne sur **Windows, macOS et Linux**.
 
 ---
 
 ## Ce qu'il te faut
 
-| | Pourquoi | Comment l'avoir |
-|---|---|---|
-| **Claude** récent, en ligne de commande ou application de bureau (testé avec la version 2.1.358) | le mod s'y branche | `claude update` |
-| **Node.js 18 ou plus** | fait tourner le petit serveur local de la fenêtre | voir ci-dessous |
-| Un navigateur Chromium *(conseillé)* : Chrome, Edge, Brave ou Chromium | ouvre le tableau dans une fenêtre sans barre d'adresse | déjà là la plupart du temps |
-
-Installer Node.js :
-
-- **Windows** : `winget install OpenJS.NodeJS.LTS`
-- **macOS** : `brew install node` (ou l'installeur de [nodejs.org](https://nodejs.org))
-- **Linux** (Debian, Ubuntu) : `sudo apt install nodejs` — ou ta distribution / [nodejs.org](https://nodejs.org)
-
-Vérifie avec `node --version`.
-
-> Sans Node.js, `/atelier` marche quand même : il affiche le tableau en mode texte dans le terminal au lieu de la fenêtre.
-> Sans navigateur Chromium, le tableau s'ouvre dans un onglet de ton navigateur par défaut.
+- **Node.js 18 ou plus**, avec `npm` (fourni avec Node.js) :
+  - **Windows** : `winget install OpenJS.NodeJS.LTS`
+  - **macOS** : `brew install node` (ou l'installeur de [nodejs.org](https://nodejs.org))
+  - **Linux** (Debian, Ubuntu) : `sudo apt install nodejs npm`, ou l'installeur de [nodejs.org](https://nodejs.org)
+- **Git**, pour que `npx` télécharge l'Atelier depuis GitHub (`git --version` pour vérifier).
+- Un navigateur Chromium *(conseillé)* : Chrome, Edge, Brave ou Chromium. Il ouvre le tableau dans une petite fenêtre sans barre d'adresse. Sans lui, le tableau s'ouvre dans un onglet de ton navigateur habituel.
 
 ---
 
-## Installation
+## Installation (tous les agents)
 
-### Option 1 — dans une conversation (terminal ou application de bureau)
+Dans un terminal (PowerShell, Invite de commandes, Terminal macOS ou shell Linux) :
 
-Dans une conversation avec Claude, tape ces deux commandes :
+```bash
+npx -y github:FredericDevopsIa/atelier-agents install
+```
+
+L'installeur :
+
+1. copie l'Atelier dans `~/.atelier` ;
+2. cherche les agents présents sur l'ordinateur et ajoute ses hooks à chacun, sans toucher au reste de leurs réglages. Avant le premier changement, il garde une copie de chaque fichier (`….avant-atelier`) ;
+3. ouvre le tableau.
+
+| Agent | Ce qui est ajouté | À faire ensuite |
+|---|---|---|
+| **Codex** | hooks dans `~/.codex/hooks.json` | relance Codex, tape **`/hooks`** et approuve ceux de l'Atelier (Codex demande ton accord pour tout nouveau hook) |
+| **Gemini CLI** | hooks dans `~/.gemini/settings.json` | relance Gemini ; s'il signale un nouveau hook, accepte celui nommé « atelier » |
+| **OpenCode** | un plugin dans `~/.config/opencode/plugins/atelier.js` | relance OpenCode |
+| **Claude** | hooks dans `~/.claude/settings.json` | relance tes sessions |
+
+Pour brancher seulement certains agents : `npx -y github:FredericDevopsIa/atelier-agents install --only codex,gemini`.
+
+### Pour Claude : le plugin, encore plus complet
+
+Avec Claude, tu peux aussi installer l'Atelier comme plugin. Tu as alors une fenêtre par session, les jetons consommés, la commande `/atelier` et un panneau dans le terminal. Dans une conversation avec Claude :
 
 ```
 /plugin marketplace add FredericDevopsIa/atelier-agents
 /plugin install atelier-agents@atelier-agents
-```
-
-Puis recharge :
-
-```
 /reload-plugins
 ```
-
-### Option 2 — depuis un terminal
-
-Fonctionne pareil dans PowerShell, Invite de commandes, Terminal macOS ou un shell Linux :
-
-```bash
-claude plugin marketplace add FredericDevopsIa/atelier-agents
-claude plugin install atelier-agents@atelier-agents
-```
-
-L'installation est enregistrée dans ta configuration Claude (`~/.claude`). Elle vaut donc pour **toutes tes sessions** : celles du terminal et celles de l'application de bureau. Une session déjà ouverte la prend après `/reload-plugins`.
 
 ---
 
 ## Utilisation
 
+Il n'y a rien à faire : **la fenêtre s'ouvre toute seule dès qu'un agent lance un sous-agent**. Si tu l'as fermée, elle se rouvre au prochain agent lancé, au plus une fois toutes les 10 minutes.
+
+Les commandes ci-dessous marchent dans PowerShell, bash et zsh. Dans l'Invite de commandes de Windows, remplace `~` par `%USERPROFILE%`.
+
 | Commande | Effet |
 |---|---|
-| `/atelier` | ouvre le tableau dans une petite fenêtre de navigateur |
-| `/atelier terminal` | affiche le tableau directement dans le terminal |
-| `/atelier côté` | le panneau du terminal, sur le côté de la conversation |
+| `node ~/.atelier/atelier.mjs open` | ouvre le tableau tout de suite |
+| `node ~/.atelier/atelier.mjs auto off` | ne plus ouvrir le tableau tout seul (`auto on` pour le remettre) |
+| `node ~/.atelier/atelier.mjs status` | ce qui tourne et quels agents sont branchés |
+| `node ~/.atelier/atelier.mjs stop` | arrête le tableau (il redémarre au prochain événement) |
+| `node ~/.atelier/atelier.mjs uninstall` | débranche l'Atelier de tous les agents |
 
-- Le tableau se met à jour tout seul tant que la session est ouverte.
-- **Clique sur une carte** (ou sur un agent à gauche) : sa fiche s'ouvre à droite, avec la tâche complète, ce qu'il fait en ce moment, l'heure de départ, la durée, les étapes, les jetons et les lignes modifiées.
+Avec le plugin Claude : `/atelier` ouvre la fenêtre, `/atelier terminal` affiche le panneau dans le terminal, et `/atelier auto off` coupe l'ouverture automatique.
+
+Dans la fenêtre :
+
+- **Clique sur une carte** (ou sur un agent à gauche) : sa fiche s'ouvre à droite. Elle montre la tâche complète, ce que l'agent fait en ce moment, l'heure de départ, la durée, les étapes et les lignes modifiées.
 - **Alertes** : un petit son quand un agent attend ton accord ou a fini, une notification du système si la fenêtre n'est pas au premier plan, et le nombre d'agents qui t'attendent dans le titre de la fenêtre (`(2) Atelier · …`). Le bouton **cloche** les coupe.
+- Le bouton **soleil / lune** passe le tableau du noir au blanc.
 - **Raccourcis** : `T` thème, `S` alertes, `D` démo, `Échap` fermer la fiche, `?` aide.
-- Le bouton **soleil / lune** en haut à droite passe le tableau du noir au blanc. Le choix vaut pour toutes les fenêtres.
-- Pas d'agent en ce moment ? Clique sur **Voir une démo** pour voir les mascottes à l'œuvre.
-- La barre d'état affiche aussi le nombre d'agents au travail.
-- Fenêtre fermée par erreur : retape `/atelier`.
+- Rien ne se passe ? **Voir une démo** montre les mascottes à l'œuvre.
 
 ---
 
 ## Mettre à jour
 
-```
-/plugin marketplace update atelier-agents
-/reload-plugins
+Relance simplement l'installation : elle remplace l'ancienne version sans créer de doublon.
+
+```bash
+npx -y github:FredericDevopsIa/atelier-agents install
 ```
 
-ou, dans un terminal : `claude plugin marketplace update atelier-agents`.
-Si une fenêtre de l'Atelier est ouverte, appuie sur **F5** dedans.
+Plugin Claude : `/plugin marketplace update atelier-agents` puis `/reload-plugins`.
 
 ## Désinstaller
 
+```bash
+node ~/.atelier/atelier.mjs uninstall
 ```
-/plugin uninstall atelier-agents@atelier-agents
-/plugin marketplace remove atelier-agents
+
+Tu peux ensuite supprimer le dossier `~/.atelier`. Plugin Claude : `/plugin uninstall atelier-agents@atelier-agents`.
+
+---
+
+## Brancher un autre agent
+
+Tout agent, ou tout script, peut alimenter le tableau. Il suffit d'envoyer ses événements en JSON au serveur local :
+
+```bash
+curl -X POST "http://127.0.0.1:47300/hook?agent=mon-agent" \
+  -H "content-type: application/json" -H "x-atelier: 1" \
+  -d '{"hook_event_name":"PreToolUse","session_id":"s1","cwd":"/chemin/du/projet","tool_name":"Bash","tool_input":{"command":"npm test"}}'
 ```
+
+Le plus simple, si ton agent sait lancer une commande à chaque événement, est de lui faire exécuter `node ~/.atelier/atelier.mjs hook mon-agent` avec le JSON sur l'entrée standard. Le tableau démarre alors tout seul s'il ne tourne pas.
+
+| `hook_event_name` | Champs utiles | Effet sur le tableau |
+|---|---|---|
+| `SessionStart` | `session_id`, `cwd` | la conversation apparaît (*En file*) |
+| `UserPromptSubmit` | `prompt` | *Au travail*, avec la demande comme titre |
+| `PreToolUse` | `tool_name`, `tool_input` (`file_path`, `command`, `pattern`, `url`…) | l'action en cours : « Lit … », « Lance … » |
+| `PermissionRequest` | `tool_name`, `tool_input` | *À valider* (« À toi ? ») |
+| `PostToolUse` | `tool_input` (`old_string` / `new_string`, `content` ou un patch) | compte les lignes ajoutées et retirées |
+| `SubagentStart` / `SubagentStop` | `agent_id`, `agent_type`, `description` | la carte d'un sous-agent ; le tableau s'ouvre |
+| `Stop` / `StopFailure` / `Interrupt` | — | *Terminé* (réussi, échoué ou interrompu) |
+| `SessionEnd` | — | la conversation disparaît après 2 minutes |
+
+Ajoute `agent_id` à un événement pour l'attribuer à un sous-agent. Les noms propres à Gemini (`BeforeAgent`, `AfterAgent`, `BeforeTool`, `AfterTool`) sont aussi compris.
 
 ---
 
@@ -108,47 +140,40 @@ Si une fenêtre de l'Atelier est ouverte, appuie sur **F5** dedans.
 
 | Symptôme | Solution |
 |---|---|
-| `/atelier` est inconnu | `/reload-plugins`, puis vérifie avec `/plugin` que *atelier-agents* est activé |
-| Le tableau s'affiche dans le terminal au lieu d'une fenêtre | Node.js manque ou n'est pas dans le `PATH` : `node --version` |
-| Bannière « Déconnecté » | la session s'est fermée ou rechargée : retape `/atelier` dans la session voulue |
-| Bannière « Cette fenêtre ne correspond plus à sa session » | la fenêtre vient d'une ancienne session : retape `/atelier` |
-| Le tableau est vide | normal si aucun agent ne tourne : seule la carte « Claude » est là |
-| Linux sans bureau graphique (SSH, serveur) | utilise `/atelier terminal` |
+| Rien n'apparaît pour Codex | tape `/hooks` dans Codex et approuve les hooks de l'Atelier, puis relance-le |
+| Rien n'apparaît du tout | `node ~/.atelier/atelier.mjs status` : l'agent est-il « branché » ? Relance l'agent après l'installation |
+| La fenêtre ne s'ouvre pas toute seule | elle attend qu'un agent lance un sous-agent ; sinon `… open`. Vérifie que l'ouverture automatique n'est pas coupée (`… auto on`) |
+| Erreur `node` introuvable dans un agent | Node.js doit être dans le `PATH` : `node --version` dans un nouveau terminal |
+| Linux sans bureau graphique (SSH) | ouvre `http://127.0.0.1:47300` dans un navigateur, par un tunnel SSH |
 
 ---
 
 ## Comment ça marche
 
 ```
-Claude ───────(événements : agents, outils, permissions)──► mod atelier-agents
-                                                               │ état du tableau
-                                                               ▼
-                                          serveur Node local (127.0.0.1:47317 et +)
-                                                               │ flux en direct (SSE)
-                                                               ▼
-                                                   fenêtre du navigateur (web/index.html)
+Codex ─┐
+Gemini ─┼─ hooks ─► node ~/.atelier/atelier.mjs hook <agent> ─► hub local (127.0.0.1:47300)
+OpenCode (plugin) ─┤                                                │ flux en direct (SSE)
+Claude ─┘                                                           ▼
+                                                     fenêtre du navigateur (le tableau)
 ```
 
-- `atelier-agents/hooks/register.tsx` écoute les agents, les appels d'outils et les demandes de permission de la session.
-- `atelier-agents/server/serveur.mjs` sert la page et lui pousse l'état. Il s'arrête tout seul quand la session se ferme (au bout de 30 s sans nouvelles).
-- `atelier-agents/web/index.html` dessine le tableau et anime les mascottes.
-- Chaque fenêtre porte un jeton : une fenêtre ne peut afficher que le tableau de sa propre session.
+- `atelier/atelier.mjs` : la commande (`install`, `open`, `hook`…). Chaque hook dure environ 0,2 s et ne bloque jamais l'agent, même si le tableau est arrêté.
+- `atelier/hub.mjs` : le serveur du tableau. Il ramène les événements de chaque agent au même vocabulaire et tient une carte par conversation et par sous-agent. Il ne garde rien sur le disque, sauf tes réglages (thème, son). Il s'arrête après 8 h sans activité.
+- `atelier/opencode-plugin.js` : le plugin posé dans OpenCode.
+- `atelier-agents/` : le plugin pour Claude, et la page du tableau (`web/index.html`) que les deux versions partagent.
 
 ## Développer
 
 ```bash
 git clone https://github.com/FredericDevopsIa/atelier-agents
-claude --plugin-dir ./atelier-agents/atelier-agents
+cd atelier-agents
+node atelier/atelier.mjs hub        # le serveur du tableau, sur http://127.0.0.1:47300
 ```
 
-Vérifications :
+Pour tester sans toucher tes réglages, `ATELIER_HOME=/un/dossier/vide` remplace ton dossier personnel et `ATELIER_PORT` change le port.
 
-```bash
-claude plugin validate ./atelier-agents
-claude plugin test ./atelier-agents
-```
-
-Un changement dans `web/index.html` se voit avec **F5** dans la fenêtre ; un changement dans `hooks/` demande `/reload-plugins`.
+Plugin Claude : `claude --plugin-dir ./atelier-agents`, puis `claude plugin validate ./atelier-agents` et `claude plugin test ./atelier-agents`.
 
 ## Licence
 
