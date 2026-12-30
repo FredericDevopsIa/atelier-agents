@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Atelier des agents</title>
+<style>
+  :root {
+    --page: #0b0b0e;
+    --panel: #121216;
+    --column: #141419;
+    --card: #1b1b21;
+    --card-hi: #222229;
+    --line: #26262e;
+    --line-soft: #1e1e25;
+    --text: #f4f4f5;
+    --muted: #9b9ba8;
+    --faint: #5f5f6b;
+    --todo: #a1a1aa;
+    --work: #f97316;
+    --review: #3b82f6;
+    --done: #8b5cf6;
+    --add: #4ade80;
+    --del: #f87171;
+    --radius: 12px;
+    --ease: cubic-bezier(.22, 1, .36, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--page); color: var(--text); }
+  body {
+    font: 13px/1.4 "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: grid;
+    grid-template-rows: 52px 1fr;
+    overflow: hidden;
+    user-select: none;
+  }
+  .mono { font-family: "Cascadia Code", "JetBrains Mono", ui-monospace, monospace; }
+
+  /* ─────────── Barre du haut ─────────── */
+  header {
+    display: flex; align-items: center; gap: 14px; padding: 0 18px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 14px; }
+  .brand-mark { width: 22px; height: 22px; }
+  .crumb { color: var(--faint); }
+  .crumb b { color: var(--text); font-weight: 600; }
+  .project {
+    padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px;
+  }
+  .spacer { flex: 1; }
+  .demo-badge {
+    display: none; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .06em;
+    background: #3b2a0f; color: #fbbf24; border: 1px solid #5b3f12;
+  }
+  body.demo .demo-badge { display: inline-block; }
+  .demo-toggle {
+    padding: 3px 10px; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer;
+    background: transparent; color: var(--muted); border: 1px solid var(--line);
+    transition: color .2s var(--ease), border-color .2s var(--ease);
+  }
+  .demo-toggle:hover { color: var(--text); border-color: var(--muted); }
+  body.is-empty .demo-toggle { display: none; }
+  .meter { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+  .meter-bars { display: flex; gap: 3px; }
+  .meter-bars i {
+    width: 4px; height: 14px; border-radius: 2px; background: #2a2a31; transition: background .4s var(--ease);
+  }
+  .meter-bars i.work { background: var(--work); }
+  .meter-bars i.review { background: var(--review); }
+  .meter-bars i.todo { background: #4b4b55; }
+  .link {
+    position: fixed; right: 18px; bottom: 14px; z-index: 50; display: none; padding: 6px 11px; border-radius: 999px;
+    background: #2a1416; border: 1px solid #4c1d22; color: #fda4af; font-size: 12px;
+  }
+  body.offline .link { display: block; }
+
+  /* ─────────── Mise en page ─────────── */
+  main { display: grid; grid-template-columns: 264px 1fr; min-height: 0; }
+  aside {
+    border-right: 1px solid var(--line-soft); padding: 16px 12px; overflow-y: auto; display: flex;
+    flex-direction: column; gap: 4px;
+  }
+  .side-title {
+    display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; font-weight: 700;
+    letter-spacing: .08em; padding: 0 8px 8px;
+  }
+  .agent {
+    display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: center; padding: 8px;
+    border-radius: 10px; transition: background .3s var(--ease);
+  }
+  .agent:hover { background: #17171c; }
+  .agent.live { background: #16161b; }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; overflow: hidden;
+    background: #1d1d24; position: relative;
+  }
+  .avatar svg { width: 36px; height: 36px; transform: translateY(5px); }
+  .agent-name { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  .agent-name .kind { color: var(--faint); font-weight: 500; font-size: 11.5px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+  .agent-doing { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side-empty { color: var(--faint); padding: 8px; }
+
+  .board {
+    display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 12px; padding: 14px;
+    min-height: 0; overflow-x: auto;
+  }
+  .column {
+    background: var(--column); border-radius: 14px; display: flex; flex-direction: column; min-height: 0;
+    border: 1px solid #18181e;
+  }
+  .column-head {
+    display: flex; align-items: center; gap: 8px; padding: 12px 14px 0; font-weight: 600;
+  }
+  .column-head .count { color: var(--faint); font-weight: 500; }
+  .column-head .more { margin-left: auto; color: var(--faint); letter-spacing: 1px; }
+  .ring { width: 14px; height: 14px; flex: none; }
+  .cards { display: flex; flex-direction: column; gap: 10px; padding: 26px 10px 14px; overflow-y: auto; overflow-x: hidden; min-height: 60px; }
+  .column { min-width: 0; }
+  .card { min-width: 0; }
+  .column-empty { color: var(--faint); font-size: 12px; padding: 6px 4px; }
+
+  /* ─────────── Cartes ─────────── */
+  .card {
+    position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 11px 12px 10px; display: flex; flex-direction: column; gap: 6px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.02) inset, 0 6px 16px -10px rgba(0,0,0,.6);
+    transition: background .3s var(--ease), border-color .3s var(--ease), opacity .4s var(--ease);
+    will-change: transform;
+  }
+  .card:hover { background: var(--card-hi); }
+  .card.glow { border-color: color-mix(in oklab, var(--hue) 60%, var(--line)); background: color-mix(in oklab, var(--hue) 9%, var(--card)); }
+  .card.done { opacity: .78; }
+  .card.done .title { color: #c9c9d1; }
+  .card-top { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11.5px; }
+  .card-top .ref { letter-spacing: .02em; }
+  .card-top .nick { color: var(--hue); font-weight: 600; }
+  .diff .a { color: var(--add); }
+  .diff .d { color: var(--del); margin-left: 5px; }
+  .title {
+    font-weight: 600; font-size: 13.5px; line-height: 1.3; padding-right: 44px;
+    overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  }
+  .card.done .title, .card.todo .title { padding-right: 0; }
+  .doing { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .doing .file { color: #c4c4ce; }
+  .card.review .doing { color: #93c5fd; }
+  .progress { height: 3px; border-radius: 3px; background: #2a2a31; overflow: hidden; position: relative; }
+  .progress i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
+  .card.work .progress i {
+    width: 38%; background: linear-gradient(90deg, transparent, var(--work) 30%, #fdba74 60%, var(--work) 85%, transparent);
+    animation: slide 1.6s var(--ease) infinite;
+  }
+  .card.review .progress i { width: 100%; background: var(--review); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+  @keyframes pulse { 50% { opacity: .45; } }
+  .card-foot { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 11.5px; white-space: nowrap; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px; color: var(--muted); padding: 1px 7px 1px 6px;
+    border-radius: 999px; background: #222229;
+  }
+  .card-foot .diff { margin-left: auto; font-size: 11.5px; }
+  .card-foot .time { margin-left: auto; }
+  .card-foot .diff:not(:empty) + .time { margin-left: 8px; }
+
+  /* Les mascottes vivent dans une couche à part (.actors) ; l'ancien siège sur la carte est caché. */
+  .card .rider, .card .bubble, .card .typing { display: none !important; }
+  .actors { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
+  .actor { position: absolute; left: 0; top: 0; width: 56px; height: 56px; will-change: transform; transition: opacity .6s var(--ease); }
+  .actor .body { width: 100%; height: 100%; transform-origin: 50% 94%; will-change: transform; }
+  .actor .face { width: 100%; height: 100%; transition: transform .22s var(--ease); }
+  .actor svg { width: 100%; height: 100%; overflow: visible; display: block; }
+  .actor.gone { opacity: 0; }
+  .actor .bubble, .actor .typing { display: none; }
+  .actor.review .bubble { display: block; position: absolute; right: 38px; top: -12px; white-space: nowrap; }
+  .actor.work .typing { display: flex; position: absolute; left: -12px; top: 6px; right: auto; }
+  .rider {
+    position: absolute; right: 6px; top: -22px; width: 50px; height: 50px; pointer-events: none; z-index: 2;
+    transition: transform .5s var(--ease);
+  }
+  .card.todo .rider, .card.done .rider { display: none; }
+  .rider svg { width: 100%; height: 100%; overflow: visible; }
+  .card.work .rider svg { animation: bob .9s ease-in-out infinite; }
+  .card.review .rider svg { animation: sway 1.6s ease-in-out infinite; }
+  .card.flying { position: fixed; z-index: 40; margin: 0; box-shadow: 0 28px 48px -18px rgba(0,0,0,.9); pointer-events: none; }
+  .card.flying .rider { transform: translateY(-10px) rotate(-6deg) scale(1.08); }
+  .card.held { visibility: hidden; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  @keyframes sway { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+  .bubble {
+    position: absolute; right: 44px; top: -30px; padding: 2px 7px; border-radius: 8px; font-size: 11px;
+    font-weight: 700; background: #f4f4f5; color: #111; box-shadow: 0 4px 10px rgba(0,0,0,.4);
+    animation: pop .35s var(--ease) both;
+  }
+  .bubble::after {
+    content: ""; position: absolute; right: -4px; bottom: 3px; border: 5px solid transparent; border-left-color: #f4f4f5;
+  }
+  .card:not(.review) .bubble { display: none; }
+  .typing { position: absolute; right: 54px; top: -12px; display: flex; gap: 3px; }
+  .typing i { width: 4px; height: 4px; border-radius: 50%; background: var(--hue); animation: type 1s infinite; }
+  .typing i:nth-child(2) { animation-delay: .15s; }
+  .typing i:nth-child(3) { animation-delay: .3s; }
+  .card:not(.work) .typing { display: none; }
+  @keyframes type { 0%, 60%, 100% { opacity: .2; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+
+  /* Yeux : clignement et regard. */
+  .eyes { transform-origin: 32px 33px; animation: blink 4.6s infinite; }
+  .pupils { transition: transform .5s var(--ease); }
+  @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+
+  .spark {
+    position: fixed; width: 7px; height: 7px; border-radius: 2px; pointer-events: none; z-index: 60;
+    animation: spark .9s var(--ease) forwards;
+  }
+  @keyframes spark { to { transform: translate(var(--dx), var(--dy)) rotate(260deg); opacity: 0; } }
+
+  /* ─────────── Écran vide ─────────── */
+  .empty {
+    grid-column: 1 / -1; display: none; place-items: center; text-align: center; padding: 40px;
+  }
+  body.is-empty .empty { display: grid; }
+  body.is-empty .board { display: none; }
+  .empty-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; }
+  .empty svg { width: 120px; height: 120px; animation: bob 1.8s ease-in-out infinite; overflow: visible; }
+  .empty h1 { font-size: 18px; margin: 6px 0 0; }
+  .empty p { color: var(--muted); margin: 0; }
+  button {
+    margin-top: 8px; font: inherit; font-weight: 600; color: var(--text); background: #23232b; border: 1px solid #33333d;
+    padding: 8px 14px; border-radius: 10px; cursor: pointer; transition: background .2s;
+  }
+  button:hover { background: #2c2c36; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body class="is-empty">
+<header>
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><use href="#blob-mini" /></svg>
+    Atelier
+  </div>
+  <div class="crumb">/ <b>Tableau</b></div>
+  <div class="project" id="project" hidden></div>
+  <span class="demo-badge">DÉMO</span>
+  <div class="spacer"></div>
+  <button class="demo-toggle" id="demo-toggle">Voir une démo</button>
+  <div class="meter"><div class="meter-bars" id="meter"></div><span id="meter-text">Aucun agent</span></div>
+</header>
+<main>
+  <aside>
+    <div class="side-title"><span>AGENTS</span><span id="side-count"></span></div>
+    <div id="agents"></div>
+  </aside>
+  <section style="display:grid;min-height:0">
+    <div class="board" id="board"></div>
+    <div class="empty">
+      <div class="empty-inner">
+        <div id="empty-mascot"></div>
+        <h1>Aucun agent en arrière-plan pour l'instant</h1>
+        <p>Dès que Claude en lance un, sa carte apparaît ici et sa mascotte la porte de colonne en colonne.</p>
+        <button id="demo">Voir une démo</button>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="link">Déconnecté : la session Claude Code est fermée ou s'est rechargée.</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="blob-mini" viewBox="0 0 64 64">
+      <path d="M32 8C48 8 56 20 56 34S46 56 32 56 8 48 8 34 16 8 32 8Z" fill="#4ade80" />
+      <ellipse cx="24" cy="32" rx="4.5" ry="5.5" fill="#fff" /><ellipse cx="40" cy="32" rx="4.5" ry="5.5" fill="#fff" />
+      <circle cx="25" cy="33" r="2.4" fill="#111" /><circle cx="41" cy="33" r="2.4" fill="#111" />
+    </symbol>
+  </defs>
+</svg>
+
+<script>
+(() => {
+  'use strict'
+
+  /* ─────────── Données fixes ─────────── */
+
+  const HUES = [
+    ['#4ade80', '#15803d'], ['#a78bfa', '#6d28d9'], ['#fb923c', '#c2410c'], ['#60a5fa', '#1d4ed8'],
+    ['#f472b6', '#be185d'], ['#facc15', '#a16207'], ['#2dd4bf', '#0f766e'], ['#f87171', '#b91c1c'],
+  ]
+  const HATS = ['pousse', 'lunettes', 'casquette', 'casque', 'antenne', 'noeud']
+  // La conversation principale (rang -1) : sa couleur ambre et sa couronne, pour la reconnaître d'un coup d'œil.
+  const MAIN_HUE = ['#fbbf24', '#b45309']
+  const hueOf = rank => (rank < 0 ? MAIN_HUE : HUES[rank % HUES.length])
+  const hatOf = rank => (rank < 0 ? 'couronne' : HATS[rank % HATS.length])
+  const COLUMNS = [
+    { key: 'file', title: 'En file', color: 'var(--todo)', ring: 'todo' },
+    { key: 'travail', title: 'Au travail', color: 'var(--work)', ring: 'work' },
+    { key: 'accord', title: 'À valider', color: 'var(--review)', ring: 'review' },
+    { key: 'fini', title: 'Terminé', color: 'var(--done)', ring: 'done' },
+  ]
+  const CLASS = { file: 'todo', travail: 'work', accord: 'review', fini: 'done' }
+  const TYPE_NAME = { 'general-purpose': 'Général', Explore: 'Explore', Plan: 'Plan', fork: 'Copie', principal: 'Principal' }
+  const TAG = { Explore: '#60a5fa', 'general-purpose': '#a78bfa', Plan: '#facc15', fork: '#2dd4bf', principal: '#fbbf24' }
+  const VERB = {
+    Read: 'Lit', Edit: 'Modifie', MultiEdit: 'Modifie', Write: 'Écrit', NotebookEdit: 'Modifie', Bash: 'Lance',
+    PowerShell: 'Lance', Grep: 'Cherche', Glob: 'Cherche', WebFetch: 'Lit', WebSearch: 'Cherche', Agent: 'Délègue',
+    Skill: 'Utilise',
+  }
+  const FILE_TOOLS = new Set(['Read', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit'])
+
+  /* ─────────── Mascottes (dessins d'origine) ─────────── */
+
+  const ring = kind => {
+    if (kind === 'todo') return '<svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#a1a1aa" stroke-width="1.6" stroke-dasharray="2.4 2"/></svg>'
+    if (kind === 'work') return '<svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#3a2a1d" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#f97316" stroke-width="2" stroke-linecap="round"/></svg>'
+    if (kind === 'review') return '<svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#3b82f6" stroke-width="1.8"/><circle cx="8" cy="8" r="2.6" fill="#3b82f6"/></svg>'
+    return '<svg class="ring" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#8b5cf6"/><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  }
+
+  let uid = 0
+  /** Une mascotte : un petit bonbon gélatineux, son humeur et son accessoire. */
+  const mascot = (rank, mood) => {
+    const [hue, shade] = hueOf(rank)
+    const hat = hatOf(rank)
+    const id = `g${++uid}`
+    const eyes =
+      mood === 'happy'
+        ? '<path d="M19 33q5-6 10 0M35 33q5-6 10 0" fill="none" stroke="#1a1a1f" stroke-width="3" stroke-linecap="round"/>'
+        : mood === 'failed'
+          ? '<path d="M20 29l7 7M27 29l-7 7M37 29l7 7M44 29l-7 7" stroke="#1a1a1f" stroke-width="3" stroke-linecap="round"/>'
+          : `<g class="eyes"><ellipse cx="24" cy="32" rx="${mood === 'wide' ? 6 : 5}" ry="${mood === 'wide' ? 7 : 6}" fill="#fff"/>` +
+            `<ellipse cx="40" cy="32" rx="${mood === 'wide' ? 6 : 5}" ry="${mood === 'wide' ? 7 : 6}" fill="#fff"/>` +
+            `<g class="pupils"><circle cx="25" cy="33" r="${mood === 'wide' ? 2.2 : 2.8}" fill="#15151a"/><circle cx="41" cy="33" r="${mood === 'wide' ? 2.2 : 2.8}" fill="#15151a"/>` +
+            '<circle cx="26" cy="31.6" r=".9" fill="#fff"/><circle cx="42" cy="31.6" r=".9" fill="#fff"/></g></g>'
+    const mouth =
+      mood === 'wide'
+        ? '<ellipse cx="32" cy="43" rx="3" ry="3.4" fill="#1a1a1f"/>'
+        : mood === 'failed'
+          ? '<path d="M27 45q5-4 10 0" fill="none" stroke="#1a1a1f" stroke-width="2.4" stroke-linecap="round"/>'
+          : '<path d="M28 41q4 4 8 0" fill="none" stroke="#1a1a1f" stroke-width="2.4" stroke-linecap="round"/>'
+    const hats = {
+      pousse: `<path d="M32 9c0-5 2-7 2-7" stroke="${shade}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M34 3c5-3 10-1 11 2-4 3-9 2-11-2z" fill="#22c55e"/><path d="M33 4c-4-3-9-2-10 1 4 3 8 2 10-1z" fill="#16a34a"/>`,
+      lunettes: '<g><rect x="15" y="27" width="15" height="10" rx="4" fill="#111"/><rect x="34" y="27" width="15" height="10" rx="4" fill="#111"/><path d="M30 31h4" stroke="#111" stroke-width="2"/><path d="M18 29l4 0" stroke="#fff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/></g>',
+      casquette: `<path d="M13 22c2-11 11-15 19-15s17 4 19 15z" fill="#1f2937"/><path d="M40 21c8 0 15 1 17 4-6 1-13 1-19-1z" fill="#111827"/><circle cx="32" cy="8" r="2" fill="#f43f5e"/>`,
+      casque: `<path d="M12 32c0-15 9-24 20-24s20 9 20 24" fill="none" stroke="#e5e7eb" stroke-width="3.4"/><rect x="6" y="27" width="9" height="14" rx="4" fill="#e5e7eb"/><rect x="49" y="27" width="9" height="14" rx="4" fill="#e5e7eb"/>`,
+      antenne: `<path d="M32 9V1" stroke="${shade}" stroke-width="2.4" stroke-linecap="round"/><circle cx="32" cy="1" r="3.4" fill="#fde047"/>`,
+      couronne: '<path d="M20 14l3-11 5 7 4-9 4 9 5-7 3 11z" fill="#fde047" stroke="#ca8a04" stroke-width="1.4" stroke-linejoin="round"/><circle cx="32" cy="10" r="1.8" fill="#f43f5e"/>',
+      noeud: '<path d="M32 10l-9-6v12zM32 10l9-6v12z" fill="#f43f5e"/><circle cx="32" cy="10" r="3" fill="#be123c"/>',
+    }
+    const front = hat === 'lunettes' && mood !== 'happy' && mood !== 'failed'
+
+    return `<svg viewBox="0 0 64 64" aria-hidden="true">
+      <defs><radialGradient id="${id}" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="${hue}"/><stop offset="1" stop-color="${shade}"/></radialGradient></defs>
+      <ellipse cx="32" cy="60" rx="17" ry="3" fill="#000" opacity=".35"/>
+      <ellipse cx="22" cy="55" rx="6" ry="4" fill="${shade}"/><ellipse cx="42" cy="55" rx="6" ry="4" fill="${shade}"/>
+      <path d="M32 8C48 8 56 20 56 34S46 56 32 56 8 48 8 34 16 8 32 8Z" fill="url(#${id})"/>
+      <ellipse cx="22" cy="18" rx="8" ry="5" fill="#fff" opacity=".28" transform="rotate(-25 22 18)"/>
+      <ellipse cx="17" cy="41" rx="4" ry="2.6" fill="#ff6b9a" opacity=".35"/><ellipse cx="47" cy="41" rx="4" ry="2.6" fill="#ff6b9a" opacity=".35"/>
+      ${hat === 'lunettes' ? '' : hats[hat]}
+      ${eyes}${front ? hats.lunettes : ''}${mouth}
+    </svg>`
+  }
+
+  /* ─────────── Outils ─────────── */
+
+  const el = (tag, cls, html) => {
+    const node = document.createElement(tag)
+    if (cls) node.className = cls
+    if (html !== undefined) node.innerHTML = html
+
+    return node
+  }
+  const text = (node, value) => { if (node.textContent !== value) node.textContent = value }
+  const since = ms => {
+    const s = Math.max(0, Math.round(ms / 1000))
+    if (s < 60) return `${s} s`
+    const m = Math.floor(s / 60)
+
+    return m < 60 ? `${m} min ${String(s % 60).padStart(2, '0')}` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`
+  }
+  const tokens = n => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)} k` : `${n}`)
+  const doing = (card, act) => {
+    if (card.id === 'main') {
+      if (card.column === 'file') return { verb: 'Attend ta demande', file: '' }
+      if (card.column === 'fini') {
+        if (card.status === 'failed') return { verb: 'S\'est arrêté sur une erreur', file: '' }
+        if (card.status === 'killed') return { verb: 'Interrompu', file: '' }
+        const n = act?.calls ?? 0
+
+        return { verb: n ? `A répondu en ${n} étape${n > 1 ? 's' : ''}` : 'A répondu', file: '' }
+      }
+      if (!act) return { verb: 'Réfléchit…', file: '' }
+    }
+    if (card.column === 'fini') {
+      if (card.status === 'failed') return { verb: 'A échoué', file: '' }
+      if (card.status === 'killed') return { verb: 'Arrêté', file: '' }
+      const n = act?.calls ?? 0
+
+      return { verb: `Fini en ${n} étape${n > 1 ? 's' : ''}`, file: '' }
+    }
+    if (!act) return { verb: 'Se prépare…', file: '' }
+    if (act.isAsking) return { verb: 'Veut', file: act.detail }
+
+    return { verb: VERB[act.tool] ?? act.tool, file: act.detail }
+  }
+  const moodOf = card =>
+    card.status === 'failed' ? 'failed' : card.column === 'fini' ? 'happy' : card.column === 'accord' ? 'wide' : 'normal'
+
+  /* ─────────── Colonnes ─────────── */
+
+  const board = document.getElementById('board')
+  const lists = {}
+  const heads = {}
+  const counts = {}
+  for (const col of COLUMNS) {
+    const node = el('div', 'column')
+    const head = el('div', 'column-head', `${ring(col.ring)}<span>${col.title}</span><span class="count">0</span><span class="more">···</span>`)
+    const list = el('div', 'cards')
+    const empty = el('div', 'column-empty', 'Rien ici')
+    list.append(empty)
+    node.append(head, list)
+    board.append(node)
+    lists[col.key] = list
+    heads[col.key] = head
+    counts[col.key] = head.querySelector('.count')
+  }
+  document.getElementById('empty-mascot').innerHTML = mascot(0, 'normal')
+
+  /* ─────────── Rendu ─────────── */
+
+  const views = new Map()
+  const agents = new Map()
+  let state = { cards: [], acts: {}, now: Date.now() }
+  let skew = 0
+
+  const buildCard = card => {
+    const node = el('div', 'card')
+    node.innerHTML = `
+      <div class="rider"></div><div class="bubble">À toi ?</div><div class="typing"><i></i><i></i><i></i></div>
+      <div class="card-top"><span class="icon"></span><span class="ref mono"></span><span class="nick"></span></div>
+      <div class="title"></div>
+      <div class="doing"><span class="verb"></span> <span class="file mono"></span></div>
+      <div class="progress"><i></i></div>
+      <div class="card-foot"><span class="tag"><span class="dot"></span><span class="kind"></span></span><span class="diff mono"></span><span class="time"></span></div>`
+
+    return { node, mood: '', column: '', parts: {
+      rider: node.querySelector('.rider'), icon: node.querySelector('.icon'), ref: node.querySelector('.ref'),
+      nick: node.querySelector('.nick'), diff: node.querySelector('.diff'), title: node.querySelector('.title'),
+      verb: node.querySelector('.verb'), file: node.querySelector('.file'), progress: node.querySelector('.progress'),
+      dot: node.querySelector('.dot'), kind: node.querySelector('.kind'), time: node.querySelector('.time'),
+    } }
+  }
+
+  const fillCard = (view, card, act, now) => {
+    const { node, parts } = view
+    const cls = CLASS[card.column]
+    node.className = `card ${cls}${now - card.movedAt < 2500 ? ' glow' : ''}${view.isMoving ? ' held' : ''}`
+    node.style.setProperty('--hue', hueOf(card.rank)[0])
+    const mood = `${moodOf(card)}-${card.rank}`
+    if (view.mood !== mood) {
+      view.mood = mood
+      parts.rider.innerHTML = mascot(card.rank, moodOf(card))
+    }
+    if (view.column !== card.column) parts.icon.innerHTML = ring(cls)
+    text(parts.ref, card.id === 'main' ? 'CL' : `AG-${String(card.rank + 1).padStart(2, '0')}`)
+    text(parts.nick, card.nick)
+    parts.diff.innerHTML = act && (act.added || act.removed) ? `<span class="a">+${act.added}</span><span class="d">−${act.removed}</span>` : ''
+    text(parts.title, card.description || card.type)
+    const what = doing(card, act)
+    text(parts.verb, what.verb)
+    text(parts.file, what.file)
+    parts.file.classList.toggle('mono', FILE_TOOLS.has(act?.tool) && !act?.isAsking)
+    parts.progress.style.display = cls === 'work' || cls === 'review' ? '' : 'none'
+    parts.dot.style.background = TAG[card.type] ?? hueOf(card.rank)[0]
+    text(parts.kind, TYPE_NAME[card.type] ?? card.type)
+    text(parts.time, card.tokenCount ? `${since((card.endedAt ?? now) - card.startTime)} · ${tokens(card.tokenCount)}` : since((card.endedAt ?? now) - card.startTime))
+  }
+
+  const burst = (node, hue) => {
+    const box = node.getBoundingClientRect()
+    for (let i = 0; i < 14; i++) {
+      const spark = el('i', 'spark')
+      const angle = (Math.PI * 2 * i) / 14
+      spark.style.left = `${box.left + box.width - 30}px`
+      spark.style.top = `${box.top + 4}px`
+      spark.style.background = i % 3 ? hue : '#fde047'
+      spark.style.setProperty('--dx', `${Math.cos(angle) * (30 + Math.random() * 30)}px`)
+      spark.style.setProperty('--dy', `${Math.sin(angle) * (30 + Math.random() * 30) - 10}px`)
+      document.body.append(spark)
+      setTimeout(() => spark.remove(), 1000)
+    }
+  }
+
+  /** Place chaque carte dans sa colonne ; celles qui changent de colonne y sont portées (animation FLIP). */
+  const render = () => {
+    const now = Date.now() - skew
+    const { cards, acts } = state
+    document.body.classList.toggle('is-empty', cards.length === 0)
+
+    const before = new Map()
+    // Une carte encore en vol garde son animation : on ne la remesure pas.
+    for (const [id, view] of views) if (!view.isMoving) before.set(id, view.node.getBoundingClientRect())
+
+    const seen = new Set()
+    const moved = []
+    for (const col of COLUMNS) {
+      const list = lists[col.key]
+      const here = cards.filter(card => card.column === col.key)
+      text(counts[col.key], String(here.length))
+      list.firstChild.style.display = here.length ? 'none' : ''
+      here.forEach((card, index) => {
+        seen.add(card.id)
+        let view = views.get(card.id)
+        const isNew = !view
+        if (!view) {
+          view = buildCard(card)
+          views.set(card.id, view)
+        }
+        const changed = !isNew && view.column && view.column !== card.column
+        fillCard(view, card, acts[card.id], now)
+        if (changed) moved.push({ view, card })
+        view.column = card.column
+        const at = list.children[index + 1]
+        if (at !== view.node) list.insertBefore(view.node, at ?? null)
+        if (isNew) view.node.animate([{ opacity: 0, transform: 'translateY(10px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.22,1,.36,1)' })
+      })
+    }
+    for (const [id, view] of views) {
+      if (!seen.has(id)) {
+        view.node.remove()
+        views.delete(id)
+      }
+    }
+
+    for (const [id, view] of views) {
+      const first = before.get(id)
+      if (!first) continue
+      const last = view.node.getBoundingClientRect()
+      const dx = first.left - last.left
+      const dy = first.top - last.top
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue
+      const isCarried = moved.some(one => one.view === view)
+      if (isCarried) {
+        // La carte voyage dans un calque au-dessus du tableau, portée par sa mascotte, pour ne pas être
+        // coupée par les colonnes ; la vraie carte attend, invisible, à sa nouvelle place.
+        view.isMoving = true
+        const clone = view.node.cloneNode(true)
+        clone.classList.add('flying')
+        clone.classList.remove('glow')
+        Object.assign(clone.style, { left: `${last.left}px`, top: `${last.top}px`, width: `${last.width}px` })
+        document.body.append(clone)
+        view.clone = clone
+        view.node.classList.add('held')
+        const lift = Math.min(70, 28 + Math.abs(dx) / 10)
+        clone.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px)` },
+            { transform: `translate(${dx * 0.9}px, ${dy * 0.9 - lift}px) rotate(-3deg) scale(1.05)`, offset: 0.2 },
+            { transform: `translate(${dx * 0.1}px, ${dy * 0.1 - lift}px) rotate(2.5deg) scale(1.05)`, offset: 0.8 },
+            { transform: 'none' },
+          ],
+          { duration: 1250, delay: 380, fill: 'backwards', easing: 'cubic-bezier(.45,0,.2,1)' },
+        ).onfinish = () => {
+          view.clone = undefined
+          clone.remove()
+          view.isMoving = false
+          view.node.classList.remove('held')
+        }
+      } else {
+        view.node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.22,1,.36,1)' })
+      }
+    }
+    for (const { view, card } of moved) {
+      if (card.column === 'fini' && card.status === 'completed') setTimeout(() => burst(view.node, hueOf(card.rank)[0]), 1450)
+    }
+
+    renderSide(now)
+    renderMeter()
+    castActors()
+  }
+
+  const side = document.getElementById('agents')
+  const renderSide = now => {
+    const { cards, acts } = state
+    text(document.getElementById('side-count'), cards.length ? String(cards.length) : '')
+    if (!cards.length) {
+      side.innerHTML = '<div class="side-empty">Personne pour l\'instant.</div>'
+      agents.clear()
+
+      return
+    }
+    side.querySelector('.side-empty')?.remove()
+    const order = [...cards].sort((a, b) => a.rank - b.rank)
+    order.forEach((card, index) => {
+      let row = agents.get(card.id)
+      if (!row) {
+        const node = el('div', 'agent', '<div class="avatar"></div><div style="min-width:0"><div class="agent-name"><span class="n"></span><span class="dot"></span><span class="kind"></span></div><div class="agent-doing"></div></div>')
+        row = { node, mood: '' }
+        agents.set(card.id, row)
+      }
+      const mood = moodOf(card)
+      if (row.mood !== mood) {
+        row.mood = mood
+        row.node.querySelector('.avatar').innerHTML = mascot(card.rank, mood)
+      }
+      row.node.classList.toggle('live', card.column === 'travail' || card.column === 'accord')
+      text(row.node.querySelector('.n'), card.nick)
+      row.node.querySelector('.dot').style.background = COLUMNS.find(c => c.key === card.column).color
+      text(row.node.querySelector('.kind'), TYPE_NAME[card.type] ?? card.type)
+      const what = doing(card, acts[card.id])
+      text(row.node.querySelector('.agent-doing'), `${what.verb} ${what.file}`.trim())
+      if (side.children[index] !== row.node) side.insertBefore(row.node, side.children[index] ?? null)
+    })
+    for (const [id, row] of agents) {
+      if (!cards.some(card => card.id === id)) {
+        row.node.remove()
+        agents.delete(id)
+      }
+    }
+  }
+
+  const renderMeter = () => {
+    const { cards } = state
+    const work = cards.filter(c => c.column === 'travail').length
+    const review = cards.filter(c => c.column === 'accord').length
+    const live = cards.filter(c => c.column !== 'fini').length
+    const size = Math.max(8, live)
+    const meter = document.getElementById('meter')
+    while (meter.children.length < size) meter.append(el('i'))
+    while (meter.children.length > size) meter.lastChild.remove()
+    ;[...meter.children].forEach((bar, i) => {
+      bar.className = i < work ? 'work' : i < work + review ? 'review' : i < live ? 'todo' : ''
+    })
+    text(document.getElementById('meter-text'), cards.length ? `${work} sur ${live} au travail${review ? ` · ${review} à valider` : ''}` : 'Aucun agent')
+  }
+
+  // Les mascottes regardent autour d'elles de temps en temps.
+  setInterval(() => {
+    for (const pupils of document.querySelectorAll('.pupils')) {
+      if (Math.random() < 0.35) pupils.style.transform = `translate(${(Math.random() * 3 - 1.5).toFixed(1)}px, ${(Math.random() * 2 - 1).toFixed(1)}px)`
+    }
+  }, 1400)
+  // Le temps écoulé avance même entre deux mises à jour.
+  setInterval(() => {
+    const now = Date.now() - skew
+    for (const card of state.cards) {
+      const view = views.get(card.id)
+      if (view) text(view.parts.time, card.tokenCount ? `${since((card.endedAt ?? now) - card.startTime)} · ${tokens(card.tokenCount)}` : since((card.endedAt ?? now) - card.startTime))
+    }
+  }, 1000)
+
+  const apply = next => {
+    if (next.now) skew = Date.now() - next.now
+    if (next.project) {
+      const chip = document.getElementById('project')
+      chip.hidden = false
+      text(chip, next.project)
+      document.title = `Atelier · ${next.project}`
+    }
+    state = { cards: next.cards ?? [], acts: next.acts ?? {}, now: next.now ?? Date.now() }
+    render()
+  }
+
+  /* ─────────── Mascottes libres ───────────
+   * Chaque carte encore vivante a sa mascotte, un acteur posé au-dessus du tableau. Il choisit un endroit
+   * (coin de sa carte, flanc, tête de colonne, carte voisine), y saute, s'y installe, puis repart : toutes les
+   * 1 à 3 s au travail, plus rarement en file ou une fois fini. Chaque saut : accroupi, décollage étiré et
+   * penché, arc, atterrissage écrasé qui rebondit. Une carte qui change de colonne : la mascotte saute dessus,
+   * puis la pousse jusqu'à sa nouvelle place.
+   */
+
+  const layer = el('div', 'actors')
+  document.body.append(layer)
+  const actors = new Map()
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const SIZE = 56
+  const rand = (a, b) => a + Math.random() * (b - a)
+  const pick = list => list[Math.floor(Math.random() * list.length)]
+  const ease = t => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
+  /** Combien de cartes terminées gardent leur mascotte (les plus récentes). */
+  const DONE_ACTORS = 3
+
+  /** Le rectangle où se trouve la carte maintenant : son double en vol, sinon elle, si elle est visible. */
+  const rectOf = id => {
+    const view = views.get(id)
+    if (!view) return undefined
+    if (view.clone) return view.clone.getBoundingClientRect()
+    const r = view.node.getBoundingClientRect()
+    const list = view.node.parentElement?.getBoundingClientRect()
+    if (!list || r.bottom < list.top + 10 || r.top > list.bottom - 10) return undefined
+
+    return r
+  }
+
+  /** Un endroit où aller, en coordonnées de pieds (bas-milieu de la mascotte), recalculé à chaque image. */
+  const spotFor = (actor, card) => {
+    const col = card.column
+    const roll = Math.random()
+    const own = () => {
+      const side = pick(['coin-droit', 'coin-droit', 'coin-gauche', 'flanc', 'dessous'])
+      return { on: card.id, side, dx: rand(-6, 6) }
+    }
+    const head = key => ({ head: key, at: rand(0.25, 0.9) })
+    const neighbour = () => {
+      const others = state.cards.filter(c => c.id !== card.id && Math.abs(COLUMNS.findIndex(k => k.key === c.column) - COLUMNS.findIndex(k => k.key === col)) <= 1)
+      return others.length ? { on: pick(others).id, side: pick(['coin-gauche', 'coin-droit', 'flanc']), dx: rand(-8, 8), visit: true } : own()
+    }
+    if (actor.isCarrying) return { on: card.id, side: 'pousse', dx: 0 }
+    if (col === 'travail') return roll < 0.4 ? own() : roll < 0.72 ? neighbour() : roll < 0.88 ? head(pick(['travail', 'travail', 'file', 'accord'])) : { on: card.id, side: 'flanc', dx: 0 }
+    if (col === 'accord') return roll < 0.6 ? { on: card.id, side: pick(['coin-droit', 'coin-gauche']), dx: rand(-6, 6) } : roll < 0.8 ? { on: card.id, side: 'flanc', dx: 0 } : head('accord')
+    if (col === 'file') return roll < 0.45 ? head('file') : roll < 0.8 ? own() : neighbour()
+    return roll < 0.55 ? { on: card.id, side: pick(['coin-droit', 'coin-gauche']), dx: rand(-6, 6) } : roll < 0.8 ? head('fini') : neighbour()
+  }
+
+  /** La position des pieds pour un endroit donné, ou undefined si la carte n'est pas visible. */
+  const feetAt = spot => {
+    if (spot.head) {
+      const h = heads[spot.head]?.getBoundingClientRect()
+      if (!h) return undefined
+      return { x: h.left + 40 + (h.width - 80) * spot.at, y: h.top + h.height * 0.9 }
+    }
+    const r = rectOf(spot.on)
+    if (!r) return undefined
+    if (spot.side === 'coin-droit') return { x: r.right - 26 + spot.dx, y: r.top + 6 }
+    if (spot.side === 'coin-gauche') return { x: r.left + 26 + spot.dx, y: r.top + 6 }
+    if (spot.side === 'flanc') return { x: r.right + 6, y: r.top + Math.min(r.height - 4, 58) }
+    if (spot.side === 'dessous') return { x: r.right - 44 + spot.dx, y: r.bottom + 14 }
+    // Pousse la carte en vol depuis l'arrière, du côté opposé à son déplacement.
+    return { x: r.left + 4, y: r.top + 30 }
+  }
+
+  /** Repli quand la carte est hors de vue : la tête de sa colonne. */
+  const homeOf = card => feetAt({ head: card.column, at: 0.5 + ((card.rank * 0.17) % 0.4) }) ?? { x: innerWidth / 2, y: 80 }
+
+  const castActors = () => {
+    const now = performance.now()
+    const done = state.cards.filter(c => c.column === 'fini').sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0)).slice(0, DONE_ACTORS).map(c => c.id)
+    const wanted = new Set(state.cards.filter(c => c.column !== 'fini' || done.includes(c.id)).map(c => c.id))
+    for (const card of state.cards) {
+      if (!wanted.has(card.id)) continue
+      let actor = actors.get(card.id)
+      if (!actor) {
+        const node = el('div', 'actor', '<div class="body"><div class="face"></div></div><div class="bubble">À toi ?</div><div class="typing"><i></i><i></i><i></i></div>')
+        layer.append(node)
+        const start = feetAt({ on: card.id, side: 'coin-droit', dx: 0 }) ?? homeOf(card)
+        actor = {
+          id: card.id, node, body: node.querySelector('.body'), face: node.querySelector('.face'),
+          x: start.x, y: start.y - 60, spot: { on: card.id, side: 'coin-droit', dx: 0 }, hop: undefined,
+          nextAt: now + rand(300, 900), mood: '', column: '', facing: 1, landedAt: now, seed: Math.random() * 10,
+        }
+        // Elle arrive d'en haut, en tombant sur sa carte.
+        actor.hop = { from: { x: start.x + rand(-40, 40), y: start.y - 120 }, t0: now, dur: 520, crouch: 0, lift: 10 }
+        actors.set(card.id, actor)
+      }
+      const mood = moodOf(card)
+      if (actor.mood !== `${mood}-${card.rank}`) {
+        actor.mood = `${mood}-${card.rank}`
+        actor.face.innerHTML = mascot(card.rank, mood)
+      }
+      actor.node.style.setProperty('--hue', hueOf(card.rank)[0])
+      actor.node.className = `actor ${CLASS[card.column]}`
+      const view = views.get(card.id)
+      const isCarrying = Boolean(view?.clone)
+      if (isCarrying && !actor.isCarrying) {
+        // Sa carte s'envole : elle saute dessus tout de suite pour la pousser.
+        actor.isCarrying = true
+        actor.spot = { on: card.id, side: 'pousse', dx: 0 }
+        actor.hop = { from: { x: actor.x, y: actor.y }, t0: now, dur: 360, crouch: 70, lift: 34 }
+      } else if (!isCarrying && actor.isCarrying) {
+        actor.isCarrying = false
+        actor.nextAt = now + 200
+      }
+      if (actor.column && actor.column !== card.column && !isCarrying) actor.nextAt = now + 150
+      actor.column = card.column
+      actor.card = card
+    }
+    for (const [id, actor] of actors) {
+      if (wanted.has(id)) continue
+      actor.node.classList.add('gone')
+      actors.delete(id)
+      setTimeout(() => actor.node.remove(), 700)
+    }
+  }
+
+  /** Lance un saut vers un nouvel endroit. */
+  const jump = (actor, spot, now) => {
+    const to = feetAt(spot)
+    if (!to) return
+    const dist = Math.hypot(to.x - actor.x, to.y - actor.y)
+    actor.spot = spot
+    actor.hop = { from: { x: actor.x, y: actor.y }, t0: now, dur: Math.min(700, 240 + dist * 0.8), crouch: 80, lift: Math.min(120, 28 + dist * 0.4) }
+  }
+
+  const frame = () => {
+    const now = performance.now()
+    for (const actor of actors.values()) {
+      const card = actor.card
+      if (!card) continue
+      if (actor.isCarrying && !views.get(actor.id)?.clone) {
+        // La carte est arrivée : la mascotte la lâche et reprend sa vie.
+        actor.isCarrying = false
+        actor.nextAt = now + 250
+      }
+      const target = feetAt(actor.spot) ?? homeOf(card)
+      let x = target.x
+      let y = target.y
+      let sx = 1
+      let sy = 1
+      let tilt = 0
+      const hop = actor.hop
+      if (hop && !still) {
+        const t = (now - hop.t0 - hop.crouch) / hop.dur
+        if (t < 0) {
+          // Accroupi avant le saut.
+          const c = (now - hop.t0) / hop.crouch
+          x = hop.from.x
+          y = hop.from.y
+          sy = 1 - 0.22 * Math.sin(Math.min(1, c) * Math.PI / 2)
+          sx = 1 + 0.16 * Math.sin(Math.min(1, c) * Math.PI / 2)
+        } else if (t < 1) {
+          const p = ease(t)
+          x = hop.from.x + (target.x - hop.from.x) * p
+          // Le sommet du saut reste dans la fenêtre.
+          y = Math.max(SIZE + 4, hop.from.y + (target.y - hop.from.y) * p - hop.lift * 4 * t * (1 - t))
+          const dir = Math.sign(target.x - hop.from.x) || actor.facing
+          actor.facing = dir
+          tilt = dir * 20 * Math.sin(Math.PI * t)
+          // Étiré en montant, rond au sommet, étiré en descendant.
+          const stretch = Math.abs(Math.cos(Math.PI * t))
+          sy = 1 + 0.22 * stretch
+          sx = 1 - 0.14 * stretch
+        } else {
+          actor.hop = undefined
+          actor.landedAt = now
+          actor.x = target.x
+          actor.y = target.y
+        }
+      }
+      if (!actor.hop || still) {
+        actor.x = x
+        actor.y = y
+        // Atterrissage : écrasé puis rebond amorti.
+        const since = (now - actor.landedAt) / 1000
+        if (since < 0.5 && !still) {
+          const k = Math.exp(-since * 9) * Math.cos(since * 26)
+          sy -= 0.24 * k
+          sx += 0.18 * k
+        }
+        const time = now / 1000 + actor.seed
+        if (card.column === 'travail') {
+          // Au travail : petit rebond rapide, comme en tapant.
+          const b = Math.abs(Math.sin(time * Math.PI * 3))
+          y -= 7 * b
+          tilt = 6 * Math.sin(time * 4.5)
+          sy += 0.04 * (1 - b)
+          sx -= 0.03 * (1 - b)
+        } else if (card.column === 'accord') {
+          // Attend ton accord : se dandine et sautille d'impatience.
+          tilt = 10 * Math.sin(time * 7)
+          y -= 11 * Math.max(0, Math.sin(time * 8)) ** 3
+        } else {
+          // Au repos : respire.
+          const b = Math.sin(time * 3.4)
+          sy += 0.05 * b
+          sx -= 0.035 * b
+          tilt = 4 * Math.sin(time * 1.9)
+        }
+        // Le prochain endroit.
+        if (!still && !actor.isCarrying && now >= actor.nextAt) {
+          const dwell = card.column === 'travail' ? rand(450, 1300) : card.column === 'accord' ? rand(1200, 2400) : card.column === 'file' ? rand(1300, 2800) : rand(2200, 4500)
+          actor.nextAt = now + dwell
+          jump(actor, spotFor(actor, card), now)
+        }
+      } else if (actor.hop) {
+        actor.x = x
+        actor.y = y
+      }
+      actor.node.style.transform = `translate(${(actor.x - SIZE / 2).toFixed(1)}px, ${(actor.y - SIZE).toFixed(1)}px)`
+      actor.body.style.transform = `rotate(${tilt.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`
+      actor.face.style.transform = actor.facing < 0 ? 'scaleX(-1)' : ''
+    }
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+
+  /* ─────────── Connexion à la session ─────────── */
+
+  let isDemo = false
+  let lastLive = JSON.stringify(state)
+  // La fenêtre ne montre que le serveur de sa propre session : son jeton (?s=…) doit être celui du serveur.
+  const wanted = new URLSearchParams(location.search).get('s')
+  const wrongSession = () => {
+    document.body.classList.add('offline')
+    const banner = document.querySelector('.link')
+    if (banner) banner.textContent = "Cette fenêtre ne correspond plus à sa session (rechargée ou fermée) : retape /atelier dans la session voulue."
+  }
+  const connect = async () => {
+    if (wanted) {
+      try {
+        const who = await (await fetch('/whoami', { cache: 'no-store' })).json()
+        if (who.token !== wanted) return wrongSession()
+      } catch {
+        return wrongSession()
+      }
+    }
+    const source = new EventSource('/events')
+    source.onmessage = message => {
+      document.body.classList.remove('offline')
+      lastLive = message.data
+      const next = JSON.parse(message.data)
+      if (isDemo && next.cards?.some(card => card.id !== 'main')) stopDemo()
+      if (!isDemo) apply(next)
+    }
+    source.onerror = () => {
+      document.body.classList.add('offline')
+    }
+  }
+  connect()
+
+  /* ─────────── Démo (données fictives, signalées par le badge DÉMO) ─────────── */
+
+  let demoTimer = 0
+  const stopDemo = () => {
+    isDemo = false
+    clearInterval(demoTimer)
+    document.body.classList.remove('demo')
+    text(document.getElementById('demo-toggle'), 'Voir une démo')
+    apply(JSON.parse(lastLive))
+  }
+  document.getElementById('demo-toggle').onclick = () => (isDemo ? stopDemo() : startDemo())
+  document.getElementById('demo').onclick = () => startDemo()
+  const startDemo = () => {
+    isDemo = true
+    document.body.classList.add('demo')
+    text(document.getElementById('demo-toggle'), 'Arrêter la démo')
+    const t0 = Date.now()
+    const tasks = [
+      ['Corriger le pied de page', 'Explore', [['Read', 'home-footer.tsx'], ['Edit', 'home-footer.tsx', 12, 30]]],
+      ['Lancer les tests du panier', 'general-purpose', [['Bash', 'npm test'], ['Read', 'panier.test.ts']]],
+      ['Vérifier les conflits de la PR', 'general-purpose', [['Bash', 'git fetch origin'], ['Bash', 'git merge-tree']]],
+      ['Traduire la page boutique', 'Explore', [['Grep', 'placeholder='], ['Edit', 'boutique/page.tsx', 8, 8]]],
+      ['Optimiser les images', 'general-purpose', [['Glob', 'public/**/*.webp'], ['Write', 'images.ts', 40, 0]]],
+    ]
+    const demo = tasks.map(([description, type], i) => ({
+      id: `demo-${i}`, nick: ['Okoumé', 'Ivindo', 'Lopé', 'Mandji', 'Akanda'][i], rank: i, description, type,
+      status: 'pending', label: description, startTime: t0 - i * 9000, tokenCount: 800 + i * 1500, column: 'file', movedAt: t0,
+    }))
+    const acts = {}
+    let step = 0
+    const plan = [
+      [0, 'travail', 0], [1, 'travail', 0], [2, 'travail', 0], [0, 'travail', 1], [1, 'accord', 0], [3, 'travail', 0],
+      [2, 'travail', 1], [1, 'travail', 1], [0, 'fini'], [3, 'accord', 1], [4, 'travail', 0], [2, 'fini'], [3, 'travail', 1],
+      [4, 'travail', 1], [1, 'fini'], [3, 'fini'], [4, 'fini'],
+    ]
+    const tickDemo = () => {
+      if (step >= plan.length) {
+        step = 0
+        for (const card of demo) Object.assign(card, { column: 'file', status: 'pending', movedAt: Date.now(), endedAt: undefined })
+        for (const key of Object.keys(acts)) delete acts[key]
+      } else {
+        const [i, column, toolIndex] = plan[step++]
+        const card = demo[i]
+        const now = Date.now()
+        if (column === 'fini') Object.assign(card, { column, status: 'completed', endedAt: now })
+        else {
+          const [tool, detail, added = 0, removed = 0] = tasks[i][2][toolIndex]
+          const prev = acts[card.id]
+          acts[card.id] = { tool, detail, isAsking: column === 'accord', calls: (prev?.calls ?? 0) + 3, added: (prev?.added ?? 0) + added, removed: (prev?.removed ?? 0) + removed }
+          card.status = 'running'
+          if (card.column !== column) card.movedAt = now
+          card.column = column
+        }
+        card.tokenCount += 2400
+      }
+      apply({ cards: demo.map(card => ({ ...card })), acts: { ...acts }, now: Date.now() })
+    }
+    tickDemo()
+    demoTimer = setInterval(tickDemo, 1500)
+  }
+})()
+</script>
+</body>
+</html>

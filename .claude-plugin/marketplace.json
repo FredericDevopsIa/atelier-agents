@@ -1,0 +1,11 @@
+{
+  "name": "atelier-agents",
+  "owner": { "name": "FredericDevopsIa" },
+  "plugins": [
+    {
+      "name": "atelier-agents",
+      "source": "./atelier-agents",
+      "description": "Tableau en direct de Claude et de ses agents en arrière-plan : en file, au travail, à valider, terminé, avec des mascottes animées"
+    }
+  ]
+}
