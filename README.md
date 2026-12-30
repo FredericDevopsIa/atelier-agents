@@ -19,11 +19,11 @@ Fonctionne sur **Windows, macOS et Linux**.
 
 ## Ce qu'il te faut
 
-- **Node.js 18 ou plus**, avec `npm` (fourni avec Node.js) :
+- **Node.js 18 ou plus** :
   - **Windows** : `winget install OpenJS.NodeJS.LTS`
   - **macOS** : `brew install node` (ou l'installeur de [nodejs.org](https://nodejs.org))
   - **Linux** (Debian, Ubuntu) : `sudo apt install nodejs npm`, ou l'installeur de [nodejs.org](https://nodejs.org)
-- **Git**, pour que `npx` télécharge l'Atelier depuis GitHub (`git --version` pour vérifier).
+- **Git**, pour télécharger l'Atelier (`git --version` pour vérifier ; sinon [git-scm.com](https://git-scm.com)).
 - Un navigateur Chromium *(conseillé)* : Chrome, Edge, Brave ou Chromium. Il ouvre le tableau dans une petite fenêtre sans barre d'adresse. Sans lui, le tableau s'ouvre dans un onglet de ton navigateur habituel.
 
 ---
@@ -33,8 +33,11 @@ Fonctionne sur **Windows, macOS et Linux**.
 Dans un terminal (PowerShell, Invite de commandes, Terminal macOS ou shell Linux) :
 
 ```bash
-npx -y github:FredericDevopsIa/atelier-agents install
+git clone https://github.com/FredericDevopsIa/atelier-agents
+node atelier-agents/atelier/atelier.mjs install
 ```
+
+Ensuite, tu peux supprimer le dossier `atelier-agents` téléchargé : l'Atelier s'est copié dans `~/.atelier`.
 
 L'installeur :
 
@@ -49,7 +52,7 @@ L'installeur :
 | **OpenCode** | un plugin dans `~/.config/opencode/plugins/atelier.js` | relance OpenCode |
 | **Claude** | hooks dans `~/.claude/settings.json` | relance tes sessions |
 
-Pour brancher seulement certains agents : `npx -y github:FredericDevopsIa/atelier-agents install --only codex,gemini`.
+Pour brancher seulement certains agents : `node atelier-agents/atelier/atelier.mjs install --only codex,gemini`.
 
 ### Pour Claude : le plugin, encore plus complet
 
@@ -91,10 +94,11 @@ Dans la fenêtre :
 
 ## Mettre à jour
 
-Relance simplement l'installation : elle remplace l'ancienne version sans créer de doublon.
+Télécharge la nouvelle version et relance l'installation : elle remplace l'ancienne sans créer de doublon.
 
 ```bash
-npx -y github:FredericDevopsIa/atelier-agents install
+git clone https://github.com/FredericDevopsIa/atelier-agents   # ou « git pull » dans le dossier déjà téléchargé
+node atelier-agents/atelier/atelier.mjs install
 ```
 
 Plugin Claude : `/plugin marketplace update atelier-agents` puis `/reload-plugins`.
