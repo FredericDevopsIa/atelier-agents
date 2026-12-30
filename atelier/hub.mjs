@@ -3,7 +3,7 @@
 // à la page en direct (SSE). Il n'écoute que 127.0.0.1 et ne garde rien sur le disque, sauf les réglages.
 import { createServer } from 'node:http'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { DATA, PORT, VERSION, openWindow, pagePath } from './common.mjs'
 
 const LABEL = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', opencode: 'OpenCode' }
@@ -396,6 +396,16 @@ export async function runHub() {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(page)
       } catch {
         res.writeHead(500).end('Page introuvable')
+      }
+
+      return
+    }
+    if (url.pathname === '/gsap.min.js') {
+      try {
+        const code = await readFile(join(dirname(pagePath()), 'gsap.min.js'))
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }).end(code)
+      } catch {
+        res.writeHead(404).end()
       }
 
       return

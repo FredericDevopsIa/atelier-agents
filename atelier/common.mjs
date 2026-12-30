@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 export const HERE = dirname(fileURLToPath(import.meta.url))
-export const VERSION = '0.5.0'
+export const VERSION = '0.6.0'
 export const PORT = Number(process.env.ATELIER_PORT) || 47300
 export const HUB_URL = `http://127.0.0.1:${PORT}`
 /** Le dossier personnel ; ATELIER_HOME le remplace, pour les essais. */

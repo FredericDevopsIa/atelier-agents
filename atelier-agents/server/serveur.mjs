@@ -174,6 +174,16 @@ const server = createServer(async (req, res) => {
 
     return
   }
+  if (url.pathname === '/gsap.min.js') {
+    try {
+      const code = await readFile(join(ROOT, 'gsap.min.js'))
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'max-age=86400' }).end(code)
+    } catch {
+      res.writeHead(404).end()
+    }
+
+    return
+  }
   res.writeHead(url.pathname === '/favicon.ico' ? 204 : 404).end()
 })
 

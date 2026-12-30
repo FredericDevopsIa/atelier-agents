@@ -2,7 +2,7 @@
 // au reste de leurs réglages (une copie de chaque fichier est gardée avant le premier changement).
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { DATA, HERE, HUB_URL, PORT, USER_HOME, ensureHub, openWindow, pagePath } from './common.mjs'
 
 const SCRIPT = join(DATA, 'atelier.mjs').replace(/\\/g, '/')
@@ -117,6 +117,7 @@ async function copySelf() {
   if (resolve(HERE) !== resolve(DATA)) {
     for (const name of ['atelier.mjs', 'hub.mjs', 'install.mjs', 'common.mjs', 'opencode-plugin.js']) await copyFile(join(HERE, name), join(DATA, name))
     await copyFile(pagePath(), join(DATA, 'web', 'index.html'))
+    await copyFile(join(dirname(pagePath()), 'gsap.min.js'), join(DATA, 'web', 'gsap.min.js'))
   }
   await writeFile(join(DATA, 'package.json'), '{ "type": "module", "private": true }\n')
 }

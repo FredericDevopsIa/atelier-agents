@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Atelier des agents</title>
+<script src="/gsap.min.js"></script>
 <script>
   // Thème avant le premier dessin : le dernier choix de cette fenêtre, en attendant celui partagé par le serveur.
   try { if (localStorage.getItem('atelier-theme') === 'light') document.documentElement.classList.add('light') } catch {}
@@ -84,6 +85,20 @@
   html.light .link { background: #fff1f2; border-color: #fecdd3; color: #be123c; }
   html.light .card.flying { box-shadow: 0 28px 48px -18px rgba(20,20,40,.35); }
   html, body { transition: background-color .3s var(--ease), color .3s var(--ease); }
+
+  /* Passage sombre / clair : une tache liquide part du bouton et révèle le nouveau thème (piloté par GSAP). */
+  html.theme-switching, html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
+  ::view-transition-old(root) { animation: none; }
+  /* L'animation « hold » ne change rien : elle garde la transition ouverte le temps que GSAP fasse grandir la tache. */
+  ::view-transition-new(root) { animation: theme-hold var(--theme-duration, 900ms) linear both; clip-path: var(--theme-blob, circle(0 at 100% 0)); }
+  ::view-transition-group(theme-rim), ::view-transition-new(theme-rim) { animation: theme-hold var(--theme-duration, 900ms) linear both; }
+  ::view-transition-old(theme-rim) { display: none; }
+  @keyframes theme-hold { from { opacity: 1; } to { opacity: 1; } }
+  .theme-rim { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 95; display: none; view-transition-name: theme-rim; overflow: visible; }
+  .theme-rim.on { display: block; }
+  .theme-rim path { fill: none; stroke: #5eead4; stroke-width: 5; stroke-linejoin: round; filter: drop-shadow(0 0 7px rgba(94, 234, 212, .75)); }
+  html.light .theme-rim path { stroke: #2dd4bf; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--page); color: var(--text); }
   body {
@@ -379,6 +394,7 @@
   <div class="sheet-hint"><kbd>Échap</kbd> pour fermer · <kbd>?</kbd> pour les raccourcis</div>
 </div>
 <div class="keys" id="keys"><span><kbd>T</kbd> thème</span><span><kbd>S</kbd> alertes</span><span><kbd>D</kbd> démo</span><span><kbd>Échap</kbd> fermer la fiche</span></div>
+<svg class="theme-rim" id="theme-rim" aria-hidden="true"><path d="" /></svg>
 <main>
   <aside>
     <div class="side-title"><span>AGENTS</span><span id="side-count"></span></div>
@@ -1206,9 +1222,62 @@
     applyTheme(prefs.theme)
     applySound(prefs.son)
   }).catch(() => {})
+  /** La tache : un cercle de rayon r autour du bouton, au bord ondulé qui bouge avec le temps t. */
+  const blobPoints = (cx, cy, r, t) => {
+    const points = []
+    // Des bosses franches (comme une goutte qui s'étale), qui ondulent pendant que la tache grandit.
+    const wobble = Math.min(64, 8 + r * 0.11)
+    for (let i = 0; i < 120; i++) {
+      const a = (i / 120) * Math.PI * 2
+      const wave = Math.sin(3 * a + t * 1.6) * 0.5 + Math.sin(5 * a - t * 2.2 + 1.3) * 0.32
+        + Math.sin(7 * a + t * 2.9 + 0.4) * 0.2 + Math.sin(11 * a - t * 3.6 + 2.1) * 0.1
+      const radius = Math.max(0, r + wobble * wave)
+      points.push([cx + Math.cos(a) * radius, cy + Math.sin(a) * radius])
+    }
+
+    return points
+  }
+  const rim = document.getElementById('theme-rim')
+  const rimPath = rim.querySelector('path')
+  let isSwitching = false
+  /** Change de thème : sans animation au chargement ; au clic, la tache part du bouton et recouvre l'écran. */
+  function switchTheme(next) {
+    const root = document.documentElement
+    if (still || isSwitching || !window.gsap || !document.startViewTransition) return applyTheme(next)
+    isSwitching = true
+    const DURATION = 0.85
+    const box = themeButton.getBoundingClientRect()
+    const cx = box.left + box.width / 2
+    const cy = box.top + box.height / 2
+    const far = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 50
+    const blob = { r: 0, t: 0 }
+    const draw = () => {
+      const points = blobPoints(cx, cy, blob.r, blob.t)
+      root.style.setProperty('--theme-blob', `polygon(${points.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`)
+      rimPath.setAttribute('d', `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`)
+    }
+    root.style.setProperty('--theme-duration', `${DURATION * 1000 + 80}ms`)
+    root.classList.add('theme-switching')
+    draw()
+    const transition = document.startViewTransition(() => {
+      applyTheme(next)
+      rim.classList.add('on')
+    })
+    transition.ready.then(() => {
+      gsap.timeline()
+        .to(blob, { r: far, duration: DURATION, ease: 'power2.inOut', onUpdate: draw }, 0)
+        .to(blob, { t: 7, duration: DURATION, ease: 'none' }, 0)
+    }).catch(() => {})
+    transition.finished.finally(() => {
+      rim.classList.remove('on')
+      root.style.removeProperty('--theme-blob')
+      root.classList.remove('theme-switching')
+      isSwitching = false
+    })
+  }
   const toggleTheme = () => {
     const next = document.documentElement.classList.contains('light') ? 'dark' : 'light'
-    applyTheme(next)
+    switchTheme(next)
     savePref('theme', next)
   }
   themeButton.onclick = toggleTheme

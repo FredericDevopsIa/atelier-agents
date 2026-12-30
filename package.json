@@ -1,10 +1,10 @@
 {
   "name": "atelier-agents",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Tableau en direct de tes agents de code (Claude, Codex, Gemini, OpenCode…), avec des mascottes animées",
   "type": "module",
   "bin": { "atelier": "atelier/atelier.mjs" },
-  "files": ["atelier/", "atelier-agents/web/index.html"],
+  "files": ["atelier/", "atelier-agents/web/index.html", "atelier-agents/web/gsap.min.js"],
   "engines": { "node": ">=18" },
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/FredericDevopsIa/atelier-agents.git" },
