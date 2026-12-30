@@ -22,8 +22,19 @@ const FIRST_PORT = 47317
 const TOKEN = randomUUID().slice(0, 8)
 const LOG = process.argv[2]
 const SILENCE_MS = 30000
-// Le thème choisi (sombre ou clair), partagé par toutes les sessions : à côté du journal.
-const THEME = LOG ? join(dirname(LOG), 'theme.txt') : undefined
+// Les réglages de la page (thème, son), partagés par toutes les sessions : à côté du journal.
+const PREFS = LOG ? join(dirname(LOG), 'reglages.json') : undefined
+const ALLOWED = { theme: ['dark', 'light'], son: ['on', 'off'] }
+const readPrefs = async () => {
+  const prefs = { theme: 'dark', son: 'on' }
+  if (!PREFS) return prefs
+  try {
+    const saved = JSON.parse(await readFile(PREFS, 'utf8'))
+    for (const key of Object.keys(ALLOWED)) if (ALLOWED[key].includes(saved[key])) prefs[key] = saved[key]
+  } catch {}
+
+  return prefs
+}
 
 const log = text => {
   if (LOG) appendFile(LOG, `${new Date().toISOString()} pid=${process.pid} ${text}\n`).catch(() => {})
@@ -67,14 +78,16 @@ const server = createServer(async (req, res) => {
 
     return
   }
-  if (url.pathname === '/theme') {
-    const wanted = url.searchParams.get('v')
-    if (req.method === 'POST' && THEME && url.searchParams.get('s') === TOKEN && (wanted === 'light' || wanted === 'dark')) {
-      await writeFile(THEME, wanted).catch(() => {})
+  if (url.pathname === '/prefs') {
+    const prefs = await readPrefs()
+    const key = url.searchParams.get('k')
+    const value = url.searchParams.get('v')
+    if (req.method === 'POST' && PREFS && url.searchParams.get('s') === TOKEN && Object.hasOwn(ALLOWED, key) && ALLOWED[key].includes(value)) {
+      prefs[key] = value
+      await writeFile(PREFS, JSON.stringify(prefs)).catch(() => {})
     }
-    const theme = THEME ? (await readFile(THEME, 'utf8').catch(() => '')).trim() : ''
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-    res.end(JSON.stringify({ theme: theme === 'light' ? 'light' : 'dark' }))
+    res.end(JSON.stringify(prefs))
 
     return
   }

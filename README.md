@@ -75,6 +75,9 @@ L'installation est enregistrée dans ta configuration Claude (`~/.claude`). Elle
 | `/atelier côté` | le panneau du terminal, sur le côté de la conversation |
 
 - Le tableau se met à jour tout seul tant que la session est ouverte.
+- **Clique sur une carte** (ou sur un agent à gauche) : sa fiche s'ouvre à droite, avec la tâche complète, ce qu'il fait en ce moment, l'heure de départ, la durée, les étapes, les jetons et les lignes modifiées.
+- **Alertes** : un petit son quand un agent attend ton accord ou a fini, une notification du système si la fenêtre n'est pas au premier plan, et le nombre d'agents qui t'attendent dans le titre de la fenêtre (`(2) Atelier · …`). Le bouton **cloche** les coupe.
+- **Raccourcis** : `T` thème, `S` alertes, `D` démo, `Échap` fermer la fiche, `?` aide.
 - Le bouton **soleil / lune** en haut à droite passe le tableau du noir au blanc. Le choix vaut pour toutes les fenêtres.
 - Pas d'agent en ce moment ? Clique sur **Voir une démo** pour voir les mascottes à l'œuvre.
 - La barre d'état de Claude Code affiche aussi le nombre d'agents au travail.

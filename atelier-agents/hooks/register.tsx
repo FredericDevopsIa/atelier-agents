@@ -404,7 +404,7 @@ async function openWindow($: EngineInterface, port: number) {
   const os = info.platform === 'macos' ? 'macos' : info.platform === 'windows' ? 'windows' : 'linux'
   // Un profil par session (par port) : sinon le navigateur renvoie l'ouverture à la fenêtre d'une autre session.
   const profile = `${env.CLAUDE_PLUGIN_DATA ?? env.CLAUDE_PLUGIN_ROOT ?? '.'}/navigateur-${port}`
-  const flags = [`--app=${url}`, '--window-size=1320,820', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check']
+  const flags = [`--app=${url}`, '--window-size=1320,820', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required']
   for (const exe of BROWSERS[os]) {
     if (!(await $.fs.exists(exe))) continue
     await detach($, os, [exe, ...flags])
