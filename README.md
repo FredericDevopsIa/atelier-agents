@@ -1,6 +1,6 @@
 # Atelier des agents
 
-Un tableau en direct qui montre ce que fait **Claude Code** et chacun de ses **agents en arrière-plan** : qui attend, qui travaille, qui attend ton accord, qui a fini. Chaque agent a sa mascotte animée qui se promène sur le tableau.
+Un tableau en direct qui montre ce que fait **Claude** et chacun de ses **agents en arrière-plan** : qui attend, qui travaille, qui attend ton accord, qui a fini. Chaque agent a sa mascotte animée qui se promène sur le tableau.
 
 ![Aperçu de l'Atelier des agents](docs/apercu.png)
 
@@ -8,7 +8,7 @@ Un tableau en direct qui montre ce que fait **Claude Code** et chacun de ses **a
 - **Une carte par agent** : sa tâche, l'outil en cours (`Modifie home-footer.tsx`, `Lance npm test`…), les lignes ajoutées et retirées, la durée et les jetons consommés.
 - **Une carte « Claude »** (avec la couronne) pour la conversation principale, même quand aucun agent ne tourne.
 - **« À toi ? »** : la carte passe dans *À valider* dès qu'une permission t'attend.
-- **Une fenêtre par session** : chaque session de Claude Code a son propre tableau, sans mélange.
+- **Une fenêtre par session** : chaque session a son propre tableau, sans mélange.
 - **100 % local** : rien ne sort de ta machine (serveur sur `127.0.0.1` uniquement, aucune connexion externe).
 
 Fonctionne sur **Windows, macOS et Linux**, dans le **terminal** comme dans l'**application de bureau Claude**.
@@ -19,7 +19,7 @@ Fonctionne sur **Windows, macOS et Linux**, dans le **terminal** comme dans l'**
 
 | | Pourquoi | Comment l'avoir |
 |---|---|---|
-| **Claude Code** récent (testé avec 2.1.358) | le mod s'y branche | `claude update` |
+| **Claude** récent, en ligne de commande ou application de bureau (testé avec la version 2.1.358) | le mod s'y branche | `claude update` |
 | **Node.js 18 ou plus** | fait tourner le petit serveur local de la fenêtre | voir ci-dessous |
 | Un navigateur Chromium *(conseillé)* : Chrome, Edge, Brave ou Chromium | ouvre le tableau dans une fenêtre sans barre d'adresse | déjà là la plupart du temps |
 
@@ -38,9 +38,9 @@ Vérifie avec `node --version`.
 
 ## Installation
 
-### Option 1 — dans Claude Code (terminal ou application de bureau)
+### Option 1 — dans une conversation (terminal ou application de bureau)
 
-Dans une conversation Claude Code, tape ces deux commandes :
+Dans une conversation avec Claude, tape ces deux commandes :
 
 ```
 /plugin marketplace add FredericDevopsIa/atelier-agents
@@ -80,7 +80,7 @@ L'installation est enregistrée dans ta configuration Claude (`~/.claude`). Elle
 - **Raccourcis** : `T` thème, `S` alertes, `D` démo, `Échap` fermer la fiche, `?` aide.
 - Le bouton **soleil / lune** en haut à droite passe le tableau du noir au blanc. Le choix vaut pour toutes les fenêtres.
 - Pas d'agent en ce moment ? Clique sur **Voir une démo** pour voir les mascottes à l'œuvre.
-- La barre d'état de Claude Code affiche aussi le nombre d'agents au travail.
+- La barre d'état affiche aussi le nombre d'agents au travail.
 - Fenêtre fermée par erreur : retape `/atelier`.
 
 ---
@@ -120,7 +120,7 @@ Si une fenêtre de l'Atelier est ouverte, appuie sur **F5** dedans.
 ## Comment ça marche
 
 ```
-Claude Code ──(événements : agents, outils, permissions)──► mod atelier-agents
+Claude ───────(événements : agents, outils, permissions)──► mod atelier-agents
                                                                │ état du tableau
                                                                ▼
                                           serveur Node local (127.0.0.1:47317 et +)
